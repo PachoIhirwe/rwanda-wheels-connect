@@ -13,16 +13,6 @@ import CarListingsTab from "@/components/admin/CarListingsTab";
 import BookingsTab from "@/components/admin/BookingsTab";
 import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
 
-// Mock data for charts
-const revenueData = [
-  { month: "Jan", amount: 2500000 },
-  { month: "Feb", amount: 3100000 },
-  { month: "Mar", amount: 4200000 },
-  { month: "Apr", amount: 4800000 },
-  { month: "May", amount: 5500000 },
-  { month: "Jun", amount: 6700000 },
-];
-
 const AdminDashboard = () => {
   return (
     <AdminLayout>
