@@ -1,10 +1,11 @@
-import { useTheme } from "next-themes"
+
 import { Toaster as Sonner } from "sonner"
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  // We don't use next-themes anymore since we're in a React Router app
+  const theme = "light";  // Default theme, can be updated with a theme provider if needed
 
   return (
     <Sonner

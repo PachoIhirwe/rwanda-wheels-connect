@@ -4,11 +4,12 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { DateRange } from "@/components/ui/calendar";
+import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Calendar as CalendarIcon, Search } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { DateRange } from "react-day-picker";
 
 interface CarSearchFormProps {
   className?: string;
@@ -93,6 +94,7 @@ const CarSearchForm = ({ className, variant = "default" }: CarSearchFormProps) =
                 onSelect={setDate}
                 numberOfMonths={2}
                 disabled={(date) => date < new Date()}
+                className="pointer-events-auto"
               />
             </PopoverContent>
           </Popover>
