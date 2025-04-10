@@ -110,7 +110,7 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
             className="w-full justify-start gap-2"
             asChild
           >
-            <Link to="/login">
+            <Link to="/">
               <LogOut className="h-4 w-4" />
               Log out
             </Link>

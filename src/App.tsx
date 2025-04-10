@@ -24,6 +24,11 @@ const App = () => (
           <Route path="/cars/:id" element={<CarDetails />} />
           <Route path="/list-your-car" element={<ListYourCar />} />
           <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/cars" element={<AdminDashboard />} />
+          <Route path="/admin/users" element={<AdminDashboard />} />
+          <Route path="/admin/bookings" element={<AdminDashboard />} />
+          <Route path="/admin/payments" element={<AdminDashboard />} />
+          <Route path="/admin/settings" element={<AdminDashboard />} />
           <Route path="/dashboard" element={<UserDashboard />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
