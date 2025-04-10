@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import {
@@ -25,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "@/hooks/use-toast";
 import {
   Car,
   Users,
@@ -38,6 +38,7 @@ import {
   CheckCircle,
   XCircle,
   AlertCircle,
+  DollarSign,
 } from "lucide-react";
 
 // Mock data for charts
@@ -145,6 +146,7 @@ const recentBookings = [
 
 const AdminDashboard = () => {
   const [serviceFee, setServiceFee] = useState(10);
+  const [commissionFee, setCommissionFee] = useState(15);
   
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -165,9 +167,23 @@ const AdminDashboard = () => {
   
   const handleServiceFeeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = parseInt(e.target.value);
-    if (!isNaN(value) && value >= 0 && value <= 100) {
+    if (!isNaN(value) && value >= 0) {
       setServiceFee(value);
     }
+  };
+
+  const handleCommissionFeeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = parseInt(e.target.value);
+    if (!isNaN(value) && value >= 0 && value <= 100) {
+      setCommissionFee(value);
+    }
+  };
+  
+  const handleSaveSettings = () => {
+    toast({
+      title: "Settings saved",
+      description: "Fee settings have been updated successfully.",
+    });
   };
   
   return (
@@ -239,7 +255,7 @@ const AdminDashboard = () => {
         <TabsList className="mb-4">
           <TabsTrigger value="listings">Recent Listings</TabsTrigger>
           <TabsTrigger value="bookings">Recent Bookings</TabsTrigger>
-          <TabsTrigger value="settings">Service Settings</TabsTrigger>
+          <TabsTrigger value="settings">Fee Settings</TabsTrigger>
         </TabsList>
         
         {/* Listings Tab */}
@@ -370,49 +386,82 @@ const AdminDashboard = () => {
           </Card>
         </TabsContent>
         
-        {/* Service Settings Tab */}
+        {/* Fee Settings Tab */}
         <TabsContent value="settings">
           <Card>
             <CardHeader>
-              <CardTitle>Service Fee Settings</CardTitle>
+              <CardTitle>Fee Settings</CardTitle>
               <CardDescription>
-                Configure the service fee percentage charged on each booking
+                Configure platform fees charged to users and car owners
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="flex items-center space-x-4">
+              {/* Service Fee Section */}
+              <div className="flex items-center space-x-4 p-4 border rounded-lg">
                 <div className="bg-primary/10 rounded-full p-3">
-                  <Percent className="h-6 w-6 text-primary" />
+                  <DollarSign className="h-6 w-6 text-primary" />
                 </div>
                 <div className="flex-1 space-y-1">
-                  <p className="text-sm font-medium">Service Fee Percentage</p>
-                  <div className="flex items-center">
+                  <p className="text-sm font-medium">Service Fee (Fixed Amount)</p>
+                  <p className="text-sm text-muted-foreground">
+                    Fixed amount charged to customers per booking
+                  </p>
+                  <div className="flex items-center mt-2">
+                    <span className="text-sm mr-2">RWF</span>
                     <Input 
                       type="number" 
                       value={serviceFee} 
                       onChange={handleServiceFeeChange} 
+                      className="w-36 mr-2"
+                    />
+                  </div>
+                </div>
+              </div>
+              
+              {/* Commission Fee Section */}
+              <div className="flex items-center space-x-4 p-4 border rounded-lg">
+                <div className="bg-primary/10 rounded-full p-3">
+                  <Percent className="h-6 w-6 text-primary" />
+                </div>
+                <div className="flex-1 space-y-1">
+                  <p className="text-sm font-medium">Owner Commission Fee (Percentage)</p>
+                  <p className="text-sm text-muted-foreground">
+                    Percentage fee charged to car owners on each rental
+                  </p>
+                  <div className="flex items-center mt-2">
+                    <Input 
+                      type="number" 
+                      value={commissionFee} 
+                      onChange={handleCommissionFeeChange} 
                       className="w-20 mr-2"
                     />
                     <span className="text-sm text-muted-foreground">%</span>
                   </div>
                 </div>
-                <Button>Save Changes</Button>
               </div>
+              
+              <Button onClick={handleSaveSettings} className="w-full sm:w-auto">
+                Save Fee Settings
+              </Button>
               
               <div className="bg-muted/30 p-4 rounded-lg">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="h-5 w-5 text-primary mt-0.5" />
                   <div>
-                    <h4 className="font-medium">Service Fee Information</h4>
+                    <h4 className="font-medium">Fee Information</h4>
                     <p className="text-sm text-muted-foreground mt-1">
-                      The service fee is applied to each booking and is deducted before the payment is 
-                      transferred to the car owner. This fee covers platform maintenance, customer support,
-                      payment processing, and insurance services.
+                      <strong>Service Fee:</strong> A fixed amount in RWF charged to customers on each booking.
+                      This fee covers platform usage and customer support.
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-2">
+                      <strong>Commission Fee:</strong> A percentage of the total rental amount that's charged to car owners.
+                      This fee helps maintain the platform, marketing, and insurance services.
                     </p>
                   </div>
                 </div>
               </div>
               
+              {/* Other Settings Section */}
               <div>
                 <h3 className="text-lg font-medium mb-4">Other Settings</h3>
                 
