@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -216,6 +216,13 @@ const Auth = () => {
         variant: "destructive",
       });
     }
+  };
+
+  const handleOTPChange = (value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      otp: value,
+    }));
   };
 
   return (
