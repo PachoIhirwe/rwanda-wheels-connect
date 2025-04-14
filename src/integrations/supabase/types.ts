@@ -9,7 +9,172 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      [_ in never]: never
+      agreement_records: {
+        Row: {
+          agreement_document_url: string | null
+          booking_id: string
+          created_at: string | null
+          id: string
+          notes: string | null
+          owner_signed: boolean | null
+          renter_signed: boolean | null
+          signed_date: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          agreement_document_url?: string | null
+          booking_id: string
+          created_at?: string | null
+          id?: string
+          notes?: string | null
+          owner_signed?: boolean | null
+          renter_signed?: boolean | null
+          signed_date?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          agreement_document_url?: string | null
+          booking_id?: string
+          created_at?: string | null
+          id?: string
+          notes?: string | null
+          owner_signed?: boolean | null
+          renter_signed?: boolean | null
+          signed_date?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agreement_records_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bookings: {
+        Row: {
+          agreement_signed: boolean | null
+          car_id: string
+          created_at: string | null
+          end_date: string
+          id: string
+          payment_method: string | null
+          renter_id: string
+          start_date: string
+          status: string | null
+          total_price: number
+          updated_at: string | null
+        }
+        Insert: {
+          agreement_signed?: boolean | null
+          car_id: string
+          created_at?: string | null
+          end_date: string
+          id?: string
+          payment_method?: string | null
+          renter_id: string
+          start_date: string
+          status?: string | null
+          total_price: number
+          updated_at?: string | null
+        }
+        Update: {
+          agreement_signed?: boolean | null
+          car_id?: string
+          created_at?: string | null
+          end_date?: string
+          id?: string
+          payment_method?: string | null
+          renter_id?: string
+          start_date?: string
+          status?: string | null
+          total_price?: number
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_car_id_fkey"
+            columns: ["car_id"]
+            isOneToOne: false
+            referencedRelation: "cars"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cars: {
+        Row: {
+          available: boolean | null
+          created_at: string | null
+          description: string | null
+          id: string
+          image_url: string | null
+          location: string
+          make: string
+          model: string
+          owner_id: string
+          price_per_day: number
+          updated_at: string | null
+          year: number
+        }
+        Insert: {
+          available?: boolean | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          location: string
+          make: string
+          model: string
+          owner_id: string
+          price_per_day: number
+          updated_at?: string | null
+          year: number
+        }
+        Update: {
+          available?: boolean | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          location?: string
+          make?: string
+          model?: string
+          owner_id?: string
+          price_per_day?: number
+          updated_at?: string | null
+          year?: number
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string | null
+          first_name: string | null
+          id: string
+          last_name: string | null
+          phone: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          first_name?: string | null
+          id: string
+          last_name?: string | null
+          phone?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          first_name?: string | null
+          id?: string
+          last_name?: string | null
+          phone?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

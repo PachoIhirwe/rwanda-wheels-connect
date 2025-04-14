@@ -10,30 +10,33 @@ import CarDetails from "./pages/CarDetails";
 import ListYourCar from "./pages/ListYourCar";
 import AdminDashboard from "./pages/AdminDashboard";
 import UserDashboard from "./pages/UserDashboard";
+import { AgreementProvider } from "./providers/AgreementProvider";
 
 const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/cars/:id" element={<CarDetails />} />
-          <Route path="/list-your-car" element={<ListYourCar />} />
-          <Route path="/admin" element={<AdminDashboard />} />
-          <Route path="/admin/cars" element={<AdminDashboard />} />
-          <Route path="/admin/users" element={<AdminDashboard />} />
-          <Route path="/admin/bookings" element={<AdminDashboard />} />
-          <Route path="/admin/payments" element={<AdminDashboard />} />
-          <Route path="/admin/settings" element={<AdminDashboard />} />
-          <Route path="/dashboard" element={<UserDashboard />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
+      <AgreementProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            <Route path="/cars/:id" element={<CarDetails />} />
+            <Route path="/list-your-car" element={<ListYourCar />} />
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/cars" element={<AdminDashboard />} />
+            <Route path="/admin/users" element={<AdminDashboard />} />
+            <Route path="/admin/bookings" element={<AdminDashboard />} />
+            <Route path="/admin/payments" element={<AdminDashboard />} />
+            <Route path="/admin/settings" element={<AdminDashboard />} />
+            <Route path="/dashboard" element={<UserDashboard />} />
+            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </AgreementProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );
