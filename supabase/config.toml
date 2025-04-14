@@ -1,1 +1,8 @@
+
 project_id = "vtvmheevccwfocmvykne"
+
+[functions.ai-assistant]
+verify_jwt = false
+
+[functions.send-notification]
+verify_jwt = false

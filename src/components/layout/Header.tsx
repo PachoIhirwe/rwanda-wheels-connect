@@ -5,14 +5,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useAuth } from "@/providers/AuthProvider";
 import { 
-  Car, Search, User, Menu, X, LogIn
+  Car, Search, Menu, X, LogIn, UserCircle, LogOut, Bot
 } from 'lucide-react';
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const isMobile = useIsMobile();
   const { toast } = useToast();
+  const { user, signOut } = useAuth();
   
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
@@ -24,6 +35,30 @@ const Header = () => {
       title: "Search functionality",
       description: "Search will be implemented in future updates",
     });
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+    if (isMenuOpen) {
+      setIsMenuOpen(false);
+    }
+  };
+
+  // Get user initials for avatar
+  const getUserInitials = (): string => {
+    if (!user) return "?";
+    
+    if (user.user_metadata?.first_name || user.user_metadata?.last_name) {
+      const firstName = user.user_metadata.first_name || "";
+      const lastName = user.user_metadata.last_name || "";
+      return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+    }
+    
+    if (user.email) {
+      return user.email.charAt(0).toUpperCase();
+    }
+    
+    return "U";
   };
 
   return (
@@ -56,15 +91,57 @@ const Header = () => {
           <Button variant="ghost" asChild>
             <Link to="/how-it-works">How It Works</Link>
           </Button>
-          <Button variant="outline" asChild>
-            <Link to="/login">
-              <LogIn className="mr-2 h-4 w-4" />
-              Log in
+          <Button variant="ghost" asChild>
+            <Link to="/ai-assistant">
+              <Bot className="mr-2 h-4 w-4" />
+              AI Assistant
             </Link>
           </Button>
-          <Button asChild>
-            <Link to="/signup">Sign up</Link>
-          </Button>
+          
+          {user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" className="rounded-full h-9 w-9 p-0">
+                  <Avatar>
+                    <AvatarFallback>{getUserInitials()}</AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/profile" className="cursor-pointer w-full">
+                    <UserCircle className="mr-2 h-4 w-4" />
+                    Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/dashboard" className="cursor-pointer w-full">
+                    <Car className="mr-2 h-4 w-4" />
+                    Dashboard
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <>
+              <Button variant="outline" asChild>
+                <Link to="/auth">
+                  <LogIn className="mr-2 h-4 w-4" />
+                  Log in
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link to="/auth">Sign up</Link>
+              </Button>
+            </>
+          )}
         </nav>
         
         <Button 
@@ -112,23 +189,62 @@ const Header = () => {
                 How It Works
               </Link>
               <Link 
-                to="/login"
+                to="/ai-assistant" 
                 className="py-3 px-2 hover:bg-accent rounded-md flex items-center"
                 onClick={() => setIsMenuOpen(false)}
               >
-                <LogIn className="mr-2 h-4 w-4" />
-                Log in
+                <Bot className="mr-2 h-4 w-4" />
+                AI Assistant
               </Link>
-              <div className="mt-4">
-                <Button asChild className="w-full">
+              
+              {user ? (
+                <>
                   <Link 
-                    to="/signup"
+                    to="/profile"
+                    className="py-3 px-2 hover:bg-accent rounded-md flex items-center"
                     onClick={() => setIsMenuOpen(false)}
                   >
-                    Sign up
+                    <UserCircle className="mr-2 h-4 w-4" />
+                    Profile
                   </Link>
-                </Button>
-              </div>
+                  <Link 
+                    to="/dashboard"
+                    className="py-3 px-2 hover:bg-accent rounded-md flex items-center"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    <Car className="mr-2 h-4 w-4" />
+                    Dashboard
+                  </Link>
+                  <button 
+                    className="py-3 px-2 hover:bg-accent rounded-md flex items-center text-left"
+                    onClick={handleSignOut}
+                  >
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link 
+                    to="/auth"
+                    className="py-3 px-2 hover:bg-accent rounded-md flex items-center"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    <LogIn className="mr-2 h-4 w-4" />
+                    Log in
+                  </Link>
+                  <div className="mt-4">
+                    <Button asChild className="w-full">
+                      <Link 
+                        to="/auth"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        Sign up
+                      </Link>
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
