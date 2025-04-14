@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,7 +27,6 @@ const Auth = () => {
   const { toast } = useToast();
   const { session } = useAuth();
 
-  // If user is already logged in, redirect to home
   if (session) {
     return <Navigate to="/" />;
   }
@@ -41,24 +39,13 @@ const Auth = () => {
     });
   };
 
-  const handleOTPChange = (value: string) => {
-    setFormData({
-      ...formData,
-      otp: value,
-    });
-  };
-
   const formatRwandaPhoneNumber = (phone: string): string => {
-    // Remove all non-digit characters
     let cleaned = phone.replace(/\D/g, "");
 
-    // Check if the number starts with Rwanda country code
     if (!cleaned.startsWith("250")) {
-      // If it starts with 0, replace with 250
       if (cleaned.startsWith("0")) {
         cleaned = `250${cleaned.substring(1)}`;
       } else {
-        // Otherwise, prepend 250
         cleaned = `250${cleaned}`;
       }
     }
@@ -89,13 +76,35 @@ const Auth = () => {
           return;
         }
 
+        if (!formData.phone || !validatePhone(formData.phone)) {
+          toast({
+            title: "Invalid Phone Number",
+            description: "Please enter a valid Rwanda phone number.",
+            variant: "destructive",
+          });
+          setIsLoading(false);
+          return;
+        }
+
         console.log("Attempting to sign up with email:", formData.email);
         const { data, error } = await supabase.auth.signUp({
           email: formData.email,
           password: formData.password,
+          options: {
+            data: {
+              phone: formatRwandaPhoneNumber(formData.phone)
+            }
+          }
         });
 
         if (error) throw error;
+        
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ phone: formatRwandaPhoneNumber(formData.phone) })
+          .eq('id', data.user?.id);
+
+        if (profileError) throw profileError;
         
         console.log("Sign up successful:", data);
         toast({
@@ -103,7 +112,6 @@ const Auth = () => {
           description: "Please check your email for verification link.",
         });
       } else {
-        // Phone authentication
         const phoneNumber = formatRwandaPhoneNumber(formData.phone);
         
         if (!validatePhone(phoneNumber)) {
@@ -159,7 +167,6 @@ const Auth = () => {
         console.log("Sign in successful:", data);
         navigate("/");
       } else {
-        // Verify OTP
         if (!formData.phone || !formData.otp) {
           throw new Error("Phone number and verification code are required");
         }
@@ -227,6 +234,88 @@ const Auth = () => {
               <TabsTrigger value="signin">Sign In</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
+
+            <TabsContent value="signup" className="space-y-4 py-4">
+              {authMode === "email" && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-email">Email</Label>
+                    <Input
+                      id="signup-email"
+                      name="email"
+                      type="email"
+                      placeholder="you@example.com"
+                      required
+                      value={formData.email}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-phone">Phone Number</Label>
+                    <Input
+                      id="signup-phone"
+                      name="phone"
+                      type="tel"
+                      placeholder="07XXXXXXXX"
+                      required
+                      value={formData.phone}
+                      onChange={handleChange}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Format: 07XXXXXXXX or 250XXXXXXXXX
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-password">Password</Label>
+                    <div className="relative">
+                      <Input
+                        id="signup-password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        placeholder="••••••••"
+                        required
+                        value={formData.password}
+                        onChange={handleChange}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="absolute right-0 top-0 h-full px-3"
+                        onClick={() => setShowPassword(!showPassword)}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-confirm-password">Confirm Password</Label>
+                    <div className="relative">
+                      <Input
+                        id="signup-confirm-password"
+                        name="confirmPassword"
+                        type={showPassword ? "text" : "password"}
+                        placeholder="••••••••"
+                        required
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                      />
+                    </div>
+                  </div>
+                  <Button
+                    className="w-full"
+                    onClick={handleSignUp}
+                    disabled={isLoading}
+                  >
+                    {isLoading ? "Creating Account..." : "Create Account"}
+                  </Button>
+                </>
+              )}
+            </TabsContent>
 
             <TabsContent value="signin" className="space-y-4 py-4">
               <div className="space-y-4">
@@ -395,163 +484,6 @@ const Auth = () => {
                   />
                 </svg>
                 Sign in with Google
-              </Button>
-            </TabsContent>
-
-            <TabsContent value="signup" className="space-y-4 py-4">
-              <div className="space-y-4">
-                <div className="flex justify-center space-x-4">
-                  <Button
-                    type="button"
-                    variant={authMode === "email" ? "default" : "outline"}
-                    onClick={() => setAuthMode("email")}
-                    className="flex-1"
-                  >
-                    <Mail className="mr-2 h-4 w-4" />
-                    Email
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={authMode === "phone" ? "default" : "outline"}
-                    onClick={() => setAuthMode("phone")}
-                    className="flex-1"
-                  >
-                    <Phone className="mr-2 h-4 w-4" />
-                    Phone
-                  </Button>
-                </div>
-
-                {authMode === "email" ? (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-email">Email</Label>
-                      <Input
-                        id="signup-email"
-                        name="email"
-                        type="email"
-                        placeholder="you@example.com"
-                        required
-                        value={formData.email}
-                        onChange={handleChange}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-password">Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="signup-password"
-                          name="password"
-                          type={showPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          required
-                          value={formData.password}
-                          onChange={handleChange}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute right-0 top-0 h-full px-3"
-                          onClick={() => setShowPassword(!showPassword)}
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-confirm-password">Confirm Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="signup-confirm-password"
-                          name="confirmPassword"
-                          type={showPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          required
-                          value={formData.confirmPassword}
-                          onChange={handleChange}
-                        />
-                      </div>
-                    </div>
-                    <Button
-                      className="w-full"
-                      onClick={handleSignUp}
-                      disabled={isLoading}
-                    >
-                      {isLoading ? "Creating Account..." : "Create Account"}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-phone">Phone Number</Label>
-                      <Input
-                        id="signup-phone"
-                        name="phone"
-                        type="tel"
-                        placeholder="07XXXXXXXX"
-                        required
-                        value={formData.phone}
-                        onChange={handleChange}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Format: 07XXXXXXXX or 250XXXXXXXXX
-                      </p>
-                    </div>
-                    <Button
-                      className="w-full"
-                      onClick={handleSignUp}
-                      disabled={isLoading}
-                    >
-                      {isLoading ? "Sending OTP..." : "Continue with Phone"}
-                    </Button>
-                  </>
-                )}
-              </div>
-
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <Separator />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-background px-2 text-muted-foreground">
-                    Or continue with
-                  </span>
-                </div>
-              </div>
-
-              <Button
-                variant="outline"
-                type="button"
-                className="w-full"
-                onClick={handleGoogleSignIn}
-              >
-                <svg
-                  className="mr-2 h-4 w-4"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 48 48"
-                >
-                  <path
-                    fill="#FFC107"
-                    d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"
-                  />
-                  <path
-                    fill="#FF3D00"
-                    d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"
-                  />
-                  <path
-                    fill="#4CAF50"
-                    d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"
-                  />
-                  <path
-                    fill="#1976D2"
-                    d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"
-                  />
-                </svg>
-                Sign up with Google
               </Button>
             </TabsContent>
           </Tabs>

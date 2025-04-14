@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/providers/AuthProvider';
@@ -27,6 +26,25 @@ const UserProfile = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
+
+  const formatRwandaPhoneNumber = (phone: string): string => {
+    let cleaned = phone.replace(/\D/g, "");
+
+    if (!cleaned.startsWith("250")) {
+      if (cleaned.startsWith("0")) {
+        cleaned = `250${cleaned.substring(1)}`;
+      } else {
+        cleaned = `250${cleaned}`;
+      }
+    }
+
+    return cleaned;
+  };
+
+  const validatePhone = (phone: string): boolean => {
+    const rwandaPhoneRegex = /^(250|07|\+250)[0-9]{8}$/;
+    return rwandaPhoneRegex.test(phone);
+  };
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -79,6 +97,15 @@ const UserProfile = () => {
     e.preventDefault();
     if (!user) return;
 
+    if (!profile.phone || !validatePhone(profile.phone)) {
+      toast({
+        title: "Invalid Phone Number",
+        description: "Please enter a valid Rwanda phone number.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsSaving(true);
     try {
       const { error } = await supabase
@@ -86,7 +113,7 @@ const UserProfile = () => {
         .update({
           first_name: profile.first_name,
           last_name: profile.last_name,
-          phone: profile.phone,
+          phone: formatRwandaPhoneNumber(profile.phone),
         })
         .eq('id', user.id);
 
@@ -108,7 +135,6 @@ const UserProfile = () => {
     }
   };
 
-  // Redirect if not logged in
   if (!authLoading && !user) {
     return <Navigate to="/auth" />;
   }
@@ -169,13 +195,14 @@ const UserProfile = () => {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number</Label>
+                  <Label htmlFor="phone">Phone Number *</Label>
                   <Input
                     id="phone"
                     name="phone"
                     value={profile.phone || ''}
                     onChange={handleChange}
                     placeholder="250XXXXXXXXX"
+                    required
                   />
                   <p className="text-xs text-muted-foreground">
                     Format: 07XXXXXXXX or 250XXXXXXXXX (Rwanda)
