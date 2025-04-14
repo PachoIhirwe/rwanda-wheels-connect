@@ -26,7 +26,8 @@ import {
   MessageCircle,
   Shield,
   CreditCard,
-  Wallet
+  Wallet,
+  BanknoteIcon
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -128,6 +129,19 @@ const CarDetails = () => {
     
     if (paymentMethod === "inPerson") {
       setShowInPersonPaymentModal(true);
+    } else if (paymentMethod === "card") {
+      toast({
+        title: "Card payment",
+        description: "Processing your card payment...",
+      });
+      
+      // Simulate card payment processing
+      setTimeout(() => {
+        toast({
+          title: "Payment successful",
+          description: "Your card payment has been processed successfully!",
+        });
+      }, 2000);
     } else {
       toast({
         title: "Online payment",
@@ -383,8 +397,16 @@ const CarDetails = () => {
                       <div className="flex items-center space-x-2 border p-3 rounded-md">
                         <RadioGroupItem value="online" id="online" />
                         <Label htmlFor="online" className="flex items-center gap-2 cursor-pointer">
+                          <BanknoteIcon className="h-4 w-4 text-muted-foreground" />
+                          <span>Mobile Money</span>
+                        </Label>
+                      </div>
+                      
+                      <div className="flex items-center space-x-2 border p-3 rounded-md">
+                        <RadioGroupItem value="card" id="card" />
+                        <Label htmlFor="card" className="flex items-center gap-2 cursor-pointer">
                           <CreditCard className="h-4 w-4 text-muted-foreground" />
-                          <span>Online Payment</span>
+                          <span>Credit/Debit Card</span>
                         </Label>
                       </div>
                       
@@ -392,7 +414,7 @@ const CarDetails = () => {
                         <RadioGroupItem value="inPerson" id="inPerson" />
                         <Label htmlFor="inPerson" className="flex items-center gap-2 cursor-pointer">
                           <Wallet className="h-4 w-4 text-muted-foreground" />
-                          <span>Pay in Person</span>
+                          <span>Cash in Person</span>
                         </Label>
                       </div>
                     </RadioGroup>
@@ -417,10 +439,18 @@ const CarDetails = () => {
               </CardContent>
               <CardFooter className="flex flex-col gap-4">
                 <Button onClick={handleBookNow} className="w-full">
-                  {paymentMethod === "inPerson" ? "Book & Pay in Person" : "Book & Pay Now"}
+                  {paymentMethod === "inPerson" 
+                    ? "Book & Pay in Person" 
+                    : paymentMethod === "card" 
+                      ? "Book & Pay with Card" 
+                      : "Book & Pay with Mobile Money"}
                 </Button>
                 <div className="text-center text-sm text-muted-foreground">
-                  {paymentMethod === "online" ? "You won't be charged yet" : "Cash payment at pickup"}
+                  {paymentMethod === "online" 
+                    ? "You'll be directed to mobile money payment" 
+                    : paymentMethod === "card" 
+                      ? "Your card will be charged securely" 
+                      : "Cash payment at pickup"}
                 </div>
                 <Button variant="outline" className="w-full flex items-center gap-2">
                   <MessageCircle className="h-4 w-4" />
