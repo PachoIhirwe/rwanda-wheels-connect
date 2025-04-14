@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import {
   Card,
@@ -9,11 +10,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
-import { AlertCircle, DollarSign, Percent, Settings } from "lucide-react";
+import { AlertCircle, DollarSign, Percent, Settings, CreditCard, Wallet } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
 const FeeSettingsTab = () => {
   const [serviceFee, setServiceFee] = useState(10);
   const [commissionFee, setCommissionFee] = useState(15);
+  const [allowInPersonPayments, setAllowInPersonPayments] = useState(true);
+  const [inPersonPaymentFee, setInPersonPaymentFee] = useState(5);
   
   const handleServiceFeeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = parseInt(e.target.value);
@@ -26,6 +31,13 @@ const FeeSettingsTab = () => {
     const value = parseInt(e.target.value);
     if (!isNaN(value) && value >= 0 && value <= 100) {
       setCommissionFee(value);
+    }
+  };
+
+  const handleInPersonPaymentFeeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = parseInt(e.target.value);
+    if (!isNaN(value) && value >= 0) {
+      setInPersonPaymentFee(value);
     }
   };
   
@@ -88,6 +100,45 @@ const FeeSettingsTab = () => {
             </div>
           </div>
         </div>
+
+        {/* In-Person Payment Section */}
+        <div className="flex items-center space-x-4 p-4 border rounded-lg">
+          <div className="bg-primary/10 rounded-full p-3">
+            <Wallet className="h-6 w-6 text-primary" />
+          </div>
+          <div className="flex-1 space-y-1">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium">In-Person Payments</p>
+              <Switch 
+                checked={allowInPersonPayments} 
+                onCheckedChange={setAllowInPersonPayments} 
+                id="in-person-payments"
+              />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Allow customers to pay in-person at pickup
+            </p>
+            
+            {allowInPersonPayments && (
+              <div className="mt-4 space-y-2">
+                <Label htmlFor="in-person-fee">In-Person Payment Fee (RWF)</Label>
+                <div className="flex items-center">
+                  <span className="text-sm mr-2">RWF</span>
+                  <Input 
+                    id="in-person-fee"
+                    type="number" 
+                    value={inPersonPaymentFee} 
+                    onChange={handleInPersonPaymentFeeChange} 
+                    className="w-36 mr-2"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Additional fee charged for processing in-person payments
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
         
         <Button onClick={handleSaveSettings} className="w-full sm:w-auto">
           Save Fee Settings
@@ -106,6 +157,10 @@ const FeeSettingsTab = () => {
                 <strong>Commission Fee:</strong> A percentage of the total rental amount that's charged to car owners.
                 This fee helps maintain the platform, marketing, and insurance services.
               </p>
+              <p className="text-sm text-muted-foreground mt-2">
+                <strong>In-Person Payment Fee:</strong> Additional processing fee for cash payments made in person.
+                Covers the extra administrative work required for manual payment processing.
+              </p>
             </div>
           </div>
         </div>
@@ -117,11 +172,11 @@ const FeeSettingsTab = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between p-4 border rounded-lg">
               <div className="flex items-center gap-3">
-                <Settings className="h-5 w-5 text-muted-foreground" />
+                <CreditCard className="h-5 w-5 text-muted-foreground" />
                 <div>
-                  <p className="font-medium">Payment Settings</p>
+                  <p className="font-medium">Payment Methods</p>
                   <p className="text-sm text-muted-foreground">
-                    Configure payment options and processing
+                    Configure accepted payment methods
                   </p>
                 </div>
               </div>

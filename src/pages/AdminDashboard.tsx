@@ -1,5 +1,6 @@
 
-import React from "react";
+import React, { useState } from "react";
+import { useLocation } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import {
   Tabs,
@@ -14,6 +15,17 @@ import BookingsTab from "@/components/admin/BookingsTab";
 import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
 
 const AdminDashboard = () => {
+  const location = useLocation();
+  const path = location.pathname;
+  
+  // Determine active tab based on URL path
+  const getDefaultTab = () => {
+    if (path.includes("/admin/cars")) return "listings";
+    if (path.includes("/admin/bookings")) return "bookings";
+    if (path.includes("/admin/settings")) return "settings";
+    return "listings"; // Default tab
+  };
+
   return (
     <AdminLayout>
       <div className="mb-8">
@@ -27,7 +39,7 @@ const AdminDashboard = () => {
       <AdminStats />
       
       {/* Tabs content */}
-      <Tabs defaultValue="listings" className="mb-8">
+      <Tabs defaultValue={getDefaultTab()} className="mb-8">
         <TabsList className="mb-4">
           <TabsTrigger value="listings">Recent Listings</TabsTrigger>
           <TabsTrigger value="bookings">Recent Bookings</TabsTrigger>
