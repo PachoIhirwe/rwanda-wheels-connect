@@ -8,6 +8,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { FileCheck } from "lucide-react";
 
 import AdminStats from "@/components/admin/AdminStats";
 import CarListingsTab from "@/components/admin/CarListingsTab";
@@ -34,6 +36,16 @@ const AdminDashboard = () => {
           Welcome back. Here's an overview of the platform.
         </p>
       </div>
+      
+      {/* Alert for agreement policies */}
+      <Alert className="mb-6 border-primary/20 bg-primary/5">
+        <FileCheck className="h-4 w-4 text-primary" />
+        <AlertTitle>In-Person Agreement Required</AlertTitle>
+        <AlertDescription>
+          Car owners and renters are required to sign an in-person agreement before any rental transaction.
+          This helps ensure clear documentation of vehicle condition and clarifies damage responsibilities.
+        </AlertDescription>
+      </Alert>
       
       {/* Stats Overview */}
       <AdminStats />

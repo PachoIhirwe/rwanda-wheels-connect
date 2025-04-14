@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import Layout from "@/components/layout/Layout";
@@ -33,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import InPersonPaymentModal from "@/components/payments/InPersonPaymentModal";
+import AgreementPopup from "@/components/modals/AgreementPopup";
 import { toast } from "@/hooks/use-toast";
 
 const carData = {
@@ -93,6 +93,7 @@ const CarDetails = () => {
   });
   const [paymentMethod, setPaymentMethod] = useState("online");
   const [showInPersonPaymentModal, setShowInPersonPaymentModal] = useState(false);
+  const [showAgreementPopup, setShowAgreementPopup] = useState(false);
   
   const nextImage = () => {
     setCurrentImageIndex((prevIndex) => 
@@ -106,7 +107,6 @@ const CarDetails = () => {
     );
   };
   
-  // Calculate total days and price
   const calculateDays = () => {
     if (!selectedDates.to) return 1;
     const diffTime = selectedDates.to.getTime() - selectedDates.from.getTime();
@@ -120,10 +120,15 @@ const CarDetails = () => {
   const totalPrice = basePrice + serviceFee + inPersonPaymentFee;
 
   const handleBookNow = () => {
+    setShowAgreementPopup(true);
+  };
+  
+  const handleAgreementClosed = () => {
+    setShowAgreementPopup(false);
+    
     if (paymentMethod === "inPerson") {
       setShowInPersonPaymentModal(true);
     } else {
-      // For online payment, we would redirect to a payment gateway
       toast({
         title: "Online payment",
         description: "You would be redirected to an online payment gateway here.",
@@ -134,7 +139,6 @@ const CarDetails = () => {
   return (
     <Layout>
       <div className="container py-8">
-        {/* Breadcrumb */}
         <div className="flex items-center text-sm mb-6">
           <a href="/" className="text-muted-foreground hover:text-foreground">
             Home
@@ -147,7 +151,6 @@ const CarDetails = () => {
           <span className="font-medium">{carData.title}</span>
         </div>
         
-        {/* Car Title & Rating */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
           <h1 className="text-3xl font-bold mb-2 sm:mb-0">{carData.title}</h1>
           <div className="flex items-center">
@@ -162,7 +165,6 @@ const CarDetails = () => {
           <span>{carData.location}</span>
         </div>
         
-        {/* Car Image Gallery */}
         <div className="relative mb-8 overflow-hidden rounded-xl">
           <div className="aspect-[16/9] w-full overflow-hidden">
             <img 
@@ -206,7 +208,6 @@ const CarDetails = () => {
         </div>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Car Details Column */}
           <div className="col-span-2">
             <div className="flex justify-between items-start mb-6">
               <div>
@@ -329,7 +330,6 @@ const CarDetails = () => {
             </Tabs>
           </div>
           
-          {/* Booking Card Column */}
           <div className="lg:col-span-1">
             <Card className="sticky top-24">
               <CardHeader>
@@ -373,7 +373,6 @@ const CarDetails = () => {
                     <span>RWF {serviceFee.toLocaleString()}</span>
                   </div>
                   
-                  {/* Payment Method Selection */}
                   <div className="pt-4">
                     <p className="text-sm font-medium mb-2">Payment Method</p>
                     <RadioGroup 
@@ -432,7 +431,6 @@ const CarDetails = () => {
           </div>
         </div>
         
-        {/* In-Person Payment Modal */}
         <InPersonPaymentModal
           open={showInPersonPaymentModal}
           onClose={() => setShowInPersonPaymentModal(false)}
@@ -446,6 +444,12 @@ const CarDetails = () => {
             inPersonFee: inPersonPaymentFee,
             totalPrice
           }}
+        />
+        
+        <AgreementPopup
+          open={showAgreementPopup}
+          onClose={handleAgreementClosed}
+          userType="renter"
         />
       </div>
     </Layout>
