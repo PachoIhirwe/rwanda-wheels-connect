@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -75,22 +75,29 @@ const Auth = () => {
     setIsLoading(true);
     try {
       if (authMode === "email") {
+        if (!formData.email || !formData.password) {
+          throw new Error("Email and password are required");
+        }
+        
         if (formData.password !== formData.confirmPassword) {
           toast({
             title: "Passwords do not match",
             description: "Please ensure your passwords match.",
             variant: "destructive",
           });
+          setIsLoading(false);
           return;
         }
 
-        const { error } = await supabase.auth.signUp({
+        console.log("Attempting to sign up with email:", formData.email);
+        const { data, error } = await supabase.auth.signUp({
           email: formData.email,
           password: formData.password,
         });
 
         if (error) throw error;
-
+        
+        console.log("Sign up successful:", data);
         toast({
           title: "Account created successfully!",
           description: "Please check your email for verification link.",
@@ -105,9 +112,11 @@ const Auth = () => {
             description: "Please enter a valid Rwanda phone number.",
             variant: "destructive",
           });
+          setIsLoading(false);
           return;
         }
 
+        console.log("Attempting to sign in with OTP to phone:", phoneNumber);
         const { error } = await supabase.auth.signInWithOtp({
           phone: phoneNumber,
         });
@@ -120,6 +129,7 @@ const Auth = () => {
         });
       }
     } catch (error: any) {
+      console.error("Auth error:", error);
       toast({
         title: "Error",
         description: error.message || "An error occurred during sign up.",
@@ -134,16 +144,27 @@ const Auth = () => {
     setIsLoading(true);
     try {
       if (authMode === "email") {
-        const { error } = await supabase.auth.signInWithPassword({
+        if (!formData.email || !formData.password) {
+          throw new Error("Email and password are required");
+        }
+        
+        console.log("Attempting to sign in with email:", formData.email);
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: formData.email,
           password: formData.password,
         });
 
         if (error) throw error;
-
+        
+        console.log("Sign in successful:", data);
         navigate("/");
       } else {
         // Verify OTP
+        if (!formData.phone || !formData.otp) {
+          throw new Error("Phone number and verification code are required");
+        }
+        
+        console.log("Attempting to verify OTP for phone:", formatRwandaPhoneNumber(formData.phone));
         const { error } = await supabase.auth.verifyOtp({
           phone: formatRwandaPhoneNumber(formData.phone),
           token: formData.otp,
@@ -152,9 +173,11 @@ const Auth = () => {
 
         if (error) throw error;
 
+        console.log("OTP verification successful");
         navigate("/");
       }
     } catch (error: any) {
+      console.error("Auth error:", error);
       toast({
         title: "Error",
         description: error.message || "An error occurred during sign in.",
@@ -167,15 +190,19 @@ const Auth = () => {
 
   const handleGoogleSignIn = async () => {
     try {
+      console.log("Attempting to sign in with Google");
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: window.location.origin,
+          redirectTo: `${window.location.origin}/auth`,
         },
       });
 
       if (error) throw error;
+      
+      console.log("Google sign in initiated");
     } catch (error: any) {
+      console.error("Google auth error:", error);
       toast({
         title: "Error",
         description: error.message || "An error occurred during sign in with Google.",

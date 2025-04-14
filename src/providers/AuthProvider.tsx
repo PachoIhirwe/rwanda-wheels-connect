@@ -29,9 +29,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const { toast } = useToast();
 
   useEffect(() => {
+    console.log("AuthProvider initializing...");
+    
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, newSession) => {
+        console.log("Auth state changed:", event, newSession?.user?.email);
         setSession(newSession);
         setUser(newSession?.user ?? null);
 
@@ -51,18 +54,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     // THEN check for existing session
     supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+      console.log("Initial session check:", currentSession?.user?.email || "No session");
       setSession(currentSession);
       setUser(currentSession?.user ?? null);
       setIsLoading(false);
     });
 
     return () => {
+      console.log("AuthProvider cleanup, unsubscribing");
       subscription.unsubscribe();
     };
   }, [toast]);
 
   const signOut = async () => {
     try {
+      console.log("Signing out...");
       await supabase.auth.signOut();
     } catch (error: any) {
       console.error('Error signing out:', error.message);
@@ -76,8 +82,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const refreshUser = async () => {
     try {
+      console.log("Refreshing user data...");
       const { data } = await supabase.auth.getUser();
       if (data?.user) {
+        console.log("User refreshed:", data.user.email);
         setUser(data.user);
       }
     } catch (error: any) {
