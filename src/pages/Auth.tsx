@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Eye, EyeOff, Mail, Phone, Lock } from "lucide-react";
 import Layout from "@/components/layout/Layout";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { useAuth } from "@/providers/AuthProvider";
 
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -24,7 +26,7 @@ const Auth = () => {
   });
   const navigate = useNavigate();
   const { toast } = useToast();
-  const session = supabase.auth.session;
+  const { session } = useAuth();
 
   // If user is already logged in, redirect to home
   if (session) {
