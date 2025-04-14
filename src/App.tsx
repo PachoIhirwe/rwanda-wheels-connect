@@ -15,6 +15,8 @@ import UserDashboard from "./pages/UserDashboard";
 import Auth from "./pages/Auth";
 import UserProfile from "./pages/UserProfile";
 import AiAssistant from "./pages/AiAssistant";
+import Preview from "./pages/Preview";
+import HowItWorks from "./pages/HowItWorks";
 
 const queryClient = new QueryClient();
 
@@ -40,7 +42,8 @@ const App = () => (
               <Route path="/auth" element={<Auth />} />
               <Route path="/profile" element={<UserProfile />} />
               <Route path="/ai-assistant" element={<AiAssistant />} />
-              <Route path="/how-it-works" element={<div>How It Works Page</div>} />
+              <Route path="/how-it-works" element={<HowItWorks />} />
+              <Route path="/preview" element={<Preview />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
