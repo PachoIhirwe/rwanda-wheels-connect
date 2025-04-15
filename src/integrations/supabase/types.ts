@@ -103,18 +103,55 @@ export type Database = {
           },
         ]
       }
+      car_images: {
+        Row: {
+          car_id: string | null
+          created_at: string | null
+          id: string
+          image_url: string
+          updated_at: string | null
+        }
+        Insert: {
+          car_id?: string | null
+          created_at?: string | null
+          id?: string
+          image_url: string
+          updated_at?: string | null
+        }
+        Update: {
+          car_id?: string | null
+          created_at?: string | null
+          id?: string
+          image_url?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "car_images_car_id_fkey"
+            columns: ["car_id"]
+            isOneToOne: false
+            referencedRelation: "cars"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cars: {
         Row: {
           available: boolean | null
           created_at: string | null
           description: string | null
+          fuel: string | null
           id: string
           image_url: string | null
           location: string
           make: string
           model: string
+          monthly_discount_enabled: boolean | null
+          monthly_discount_percentage: number | null
           owner_id: string
           price_per_day: number
+          seats: string | null
+          transmission: string | null
           updated_at: string | null
           year: number
         }
@@ -122,13 +159,18 @@ export type Database = {
           available?: boolean | null
           created_at?: string | null
           description?: string | null
+          fuel?: string | null
           id?: string
           image_url?: string | null
           location: string
           make: string
           model: string
+          monthly_discount_enabled?: boolean | null
+          monthly_discount_percentage?: number | null
           owner_id: string
           price_per_day: number
+          seats?: string | null
+          transmission?: string | null
           updated_at?: string | null
           year: number
         }
@@ -136,13 +178,18 @@ export type Database = {
           available?: boolean | null
           created_at?: string | null
           description?: string | null
+          fuel?: string | null
           id?: string
           image_url?: string | null
           location?: string
           make?: string
           model?: string
+          monthly_discount_enabled?: boolean | null
+          monthly_discount_percentage?: number | null
           owner_id?: string
           price_per_day?: number
+          seats?: string | null
+          transmission?: string | null
           updated_at?: string | null
           year?: number
         }

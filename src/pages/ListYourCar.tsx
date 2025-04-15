@@ -1,5 +1,6 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import Layout from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { 
@@ -7,23 +8,46 @@ import {
 } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
 import { useToast } from "@/components/ui/use-toast";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-// Import our new components
+// Import our components
 import { FormSteps } from "@/components/car-listing/FormSteps";
 import { CarDetailsStep, carListingFormSchema, CarListingFormValues } from "@/components/car-listing/CarDetailsStep";
 import { PhotoUploadStep } from "@/components/car-listing/PhotoUploadStep";
 import { ReviewStep } from "@/components/car-listing/ReviewStep";
 
+// Import authentication and services
+import { useAuth } from "@/providers/AuthProvider";
+import { useOwnerAgreement } from "@/hooks/useOwnerAgreement";
+import { saveCarListing } from "@/services/carListingService";
+
 const ListYourCar = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [images, setImages] = useState<File[]>([]);
   const [imageURLs, setImageURLs] = useState<string[]>([]);
   const [currentStep, setCurrentStep] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const totalSteps = 3;
   const [monthlyDiscountEnabled, setMonthlyDiscountEnabled] = useState(false);
+  
+  // Show owner agreement
+  useOwnerAgreement();
+  
+  // Check authentication
+  useEffect(() => {
+    if (!user) {
+      toast({
+        title: "Authentication required",
+        description: "Please log in to list your car",
+        variant: "destructive",
+      });
+      navigate("/auth");
+    }
+  }, [user, toast, navigate]);
   
   const form = useForm<CarListingFormValues>({
     resolver: zodResolver(carListingFormSchema),
@@ -66,7 +90,19 @@ const ListYourCar = () => {
     return Math.round(monthlyPrice - discount);
   };
   
-  const nextStep = () => {
+  const nextStep = async () => {
+    if (currentStep === 1) {
+      // Validate the form fields for step 1
+      const result = await form.trigger([
+        "make", "model", "year", "price", "location", 
+        "seats", "fuel", "transmission", "description"
+      ]);
+      
+      if (!result) {
+        return; // Form has errors, don't proceed
+      }
+    }
+    
     if (currentStep === 2) {
       // Check if images have been uploaded before proceeding
       if (images.length === 0) {
@@ -81,28 +117,55 @@ const ListYourCar = () => {
     
     if (currentStep < totalSteps) {
       setCurrentStep(prev => prev + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
   
   const prevStep = () => {
     if (currentStep > 1) {
       setCurrentStep(prev => prev - 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
   
-  const onSubmit = (values: CarListingFormValues) => {
-    // In a real app, we would submit the form data and images to the server here
-    console.log("Form values:", values);
-    console.log("Images:", images);
-    
-    toast({
-      title: "Car listing submitted",
-      description: "Your car has been successfully listed. It will be reviewed shortly.",
-      variant: "default",
-    });
-    
-    // In a real app, redirect to the user's dashboard
+  const onSubmit = async (values: CarListingFormValues) => {
+    try {
+      setIsSubmitting(true);
+      
+      const carId = await saveCarListing(values, images);
+      
+      toast({
+        title: "Car listing submitted",
+        description: "Your car has been successfully listed. It will be reviewed shortly.",
+        variant: "default",
+      });
+      
+      // Redirect to dashboard or car details page
+      navigate(`/cars/${carId}`);
+    } catch (error: any) {
+      console.error('Error submitting car listing:', error);
+      toast({
+        title: "Submission failed",
+        description: error.message || "There was an error submitting your car listing. Please try again.",
+        variant: "destructive",
+      });
+      setIsSubmitting(false);
+    }
   };
+  
+  // If user is not logged in, show loading
+  if (!user) {
+    return (
+      <Layout>
+        <div className="container py-12 flex items-center justify-center">
+          <div className="flex flex-col items-center gap-4">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground">Checking authentication...</p>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
   
   return (
     <Layout>
@@ -172,7 +235,7 @@ const ListYourCar = () => {
                 type="button"
                 variant="outline"
                 onClick={prevStep}
-                disabled={currentStep === 1}
+                disabled={currentStep === 1 || isSubmitting}
               >
                 Back
               </Button>
@@ -190,8 +253,16 @@ const ListYourCar = () => {
                 <Button
                   type="button"
                   onClick={form.handleSubmit(onSubmit)}
+                  disabled={isSubmitting}
                 >
-                  Submit Listing
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    "Submit Listing"
+                  )}
                 </Button>
               )}
             </CardFooter>

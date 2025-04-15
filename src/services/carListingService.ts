@@ -1,0 +1,130 @@
+
+import { supabase } from "@/integrations/supabase/client";
+import { CarListingFormValues } from "@/components/car-listing/CarDetailsStep";
+import { v4 as uuidv4 } from "uuid";
+import { useAuth } from "@/providers/AuthProvider";
+import { Database } from "@/integrations/supabase/types";
+
+export type CarWithImages = Database['public']['Tables']['cars']['Row'] & {
+  car_images?: Database['public']['Tables']['car_images']['Row'][]
+};
+
+/**
+ * Upload multiple images to Supabase storage
+ */
+export const uploadCarImages = async (
+  carId: string,
+  images: File[]
+): Promise<string[]> => {
+  const uploadPromises = images.map(async (image) => {
+    const fileExt = image.name.split('.').pop();
+    const fileName = `${carId}/${uuidv4()}.${fileExt}`;
+    
+    const { error: uploadError } = await supabase.storage
+      .from('car-images')
+      .upload(fileName, image);
+      
+    if (uploadError) {
+      console.error('Error uploading image:', uploadError);
+      throw new Error(`Error uploading image: ${uploadError.message}`);
+    }
+    
+    const { data: publicUrl } = supabase.storage
+      .from('car-images')
+      .getPublicUrl(fileName);
+      
+    return publicUrl.publicUrl;
+  });
+  
+  return Promise.all(uploadPromises);
+};
+
+/**
+ * Save image URLs to the car_images table
+ */
+export const saveCarImages = async (
+  carId: string, 
+  imageUrls: string[]
+): Promise<void> => {
+  const imagesToInsert = imageUrls.map(url => ({
+    car_id: carId,
+    image_url: url
+  }));
+  
+  const { error } = await supabase
+    .from('car_images')
+    .insert(imagesToInsert);
+    
+  if (error) {
+    console.error('Error saving car images:', error);
+    throw new Error(`Error saving car images: ${error.message}`);
+  }
+};
+
+/**
+ * Save a new car listing
+ */
+export const saveCarListing = async (
+  formValues: CarListingFormValues,
+  images: File[]
+): Promise<string> => {
+  const { user } = useAuth();
+  
+  if (!user) {
+    throw new Error("You must be logged in to create a car listing");
+  }
+  
+  // 1. Create the car record
+  const carData = {
+    make: formValues.make,
+    model: formValues.model,
+    year: parseInt(formValues.year),
+    price_per_day: parseInt(formValues.price),
+    location: formValues.location,
+    seats: formValues.seats,
+    fuel: formValues.fuel,
+    transmission: formValues.transmission,
+    description: formValues.description,
+    monthly_discount_enabled: formValues.monthlyDiscountEnabled || false,
+    monthly_discount_percentage: formValues.monthlyDiscountEnabled 
+      ? parseInt(formValues.monthlyDiscountPercentage || "0") 
+      : null,
+    owner_id: user.id
+  };
+  
+  const { data: carRecord, error: carError } = await supabase
+    .from('cars')
+    .insert(carData)
+    .select()
+    .single();
+    
+  if (carError || !carRecord) {
+    console.error('Error creating car listing:', carError);
+    throw new Error(`Error creating car listing: ${carError?.message || 'Unknown error'}`);
+  }
+  
+  // 2. Upload images
+  try {
+    const imageUrls = await uploadCarImages(carRecord.id, images);
+    
+    // 3. Save image references
+    await saveCarImages(carRecord.id, imageUrls);
+    
+    // Set the first image as the car's main image
+    if (imageUrls.length > 0) {
+      const { error: updateError } = await supabase
+        .from('cars')
+        .update({ image_url: imageUrls[0] })
+        .eq('id', carRecord.id);
+        
+      if (updateError) {
+        console.error('Error updating main image:', updateError);
+      }
+    }
+    
+    return carRecord.id;
+  } catch (error: any) {
+    console.error('Error in image processing:', error);
+    throw new Error(`Error processing images: ${error.message}`);
+  }
+};
