@@ -25,12 +25,13 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/components/ui/use-toast";
 import { 
-  Car, Upload, Plus, X, Check, Info, ChevronRight 
+  Car, Upload, Plus, X, Check, Info, ChevronRight, Percent 
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 
 // Form schema
 const formSchema = z.object({
@@ -51,6 +52,14 @@ const formSchema = z.object({
   fuel: z.string().min(1, "Fuel type is required"),
   transmission: z.string().min(1, "Transmission type is required"),
   description: z.string().min(20, "Description must be at least 20 characters"),
+  monthlyDiscountEnabled: z.boolean().optional(),
+  monthlyDiscountPercentage: z.string()
+    .regex(/^\d+$/, "Discount percentage must be a number")
+    .refine((val) => {
+      const discount = parseInt(val, 10);
+      return discount >= 0 && discount <= 50;
+    }, "Discount must be between 0-50%")
+    .optional(),
 });
 
 const ListYourCar = () => {
@@ -59,6 +68,7 @@ const ListYourCar = () => {
   const [imageURLs, setImageURLs] = useState<string[]>([]);
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = 3;
+  const [monthlyDiscountEnabled, setMonthlyDiscountEnabled] = useState(false);
   
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -72,8 +82,34 @@ const ListYourCar = () => {
       fuel: "",
       transmission: "",
       description: "",
+      monthlyDiscountEnabled: false,
+      monthlyDiscountPercentage: "15",
     },
   });
+  
+  // Handle monthly discount toggle
+  const handleMonthlyDiscountToggle = (checked: boolean) => {
+    setMonthlyDiscountEnabled(checked);
+    form.setValue("monthlyDiscountEnabled", checked);
+  };
+  
+  // Watch the discount value to display the calculated monthly price
+  const watchPrice = form.watch("price");
+  const watchDiscountPercentage = form.watch("monthlyDiscountPercentage");
+  
+  // Calculate the discounted monthly price
+  const calculateMonthlyPrice = () => {
+    if (!watchPrice || !monthlyDiscountEnabled || !watchDiscountPercentage) {
+      return watchPrice ? parseInt(watchPrice) * 30 : 0;
+    }
+    
+    const dailyPrice = parseInt(watchPrice);
+    const discountPercent = parseInt(watchDiscountPercentage || "0");
+    const monthlyPrice = dailyPrice * 30;
+    const discount = (monthlyPrice * discountPercent) / 100;
+    
+    return Math.round(monthlyPrice - discount);
+  };
   
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -296,6 +332,92 @@ const ListYourCar = () => {
                             </FormItem>
                           )}
                         />
+                      </div>
+
+                      {/* Monthly Discount Section */}
+                      <div className="border p-4 rounded-md bg-muted/20">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center gap-2">
+                            <Percent className="h-5 w-5 text-primary" />
+                            <h3 className="font-medium">Monthly Rental Discount</h3>
+                          </div>
+                          <FormField
+                            control={form.control}
+                            name="monthlyDiscountEnabled"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormControl>
+                                  <Switch
+                                    checked={field.value}
+                                    onCheckedChange={(checked) => {
+                                      handleMonthlyDiscountToggle(checked);
+                                      field.onChange(checked);
+                                    }}
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        
+                        {monthlyDiscountEnabled && (
+                          <div className="space-y-4">
+                            <p className="text-sm text-muted-foreground">
+                              Offer a discount for renters who book your car for a full month (30 days).
+                              This can attract long-term renters and increase your car's occupancy rate.
+                            </p>
+                            
+                            <div className="grid grid-cols-2 gap-4">
+                              <FormField
+                                control={form.control}
+                                name="monthlyDiscountPercentage"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>Discount Percentage (%)</FormLabel>
+                                    <FormControl>
+                                      <Input
+                                        type="number"
+                                        min="0"
+                                        max="50"
+                                        placeholder="e.g. 15"
+                                        {...field}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                              
+                              <div className="space-y-2">
+                                <p className="text-sm font-medium text-muted-foreground">Monthly Price Preview</p>
+                                <div className="border rounded-md p-3 bg-background">
+                                  {watchPrice ? (
+                                    <div className="flex flex-col gap-1">
+                                      <div className="flex justify-between">
+                                        <span className="text-sm text-muted-foreground">Regular monthly price:</span>
+                                        <span className="text-sm">RWF {parseInt(watchPrice) * 30}</span>
+                                      </div>
+                                      {monthlyDiscountEnabled && watchDiscountPercentage && (
+                                        <>
+                                          <div className="flex justify-between">
+                                            <span className="text-sm text-muted-foreground">Discount ({watchDiscountPercentage}%):</span>
+                                            <span className="text-sm text-red-500">- RWF {Math.round((parseInt(watchPrice) * 30 * parseInt(watchDiscountPercentage)) / 100)}</span>
+                                          </div>
+                                          <div className="flex justify-between font-medium pt-1 border-t">
+                                            <span>Monthly price:</span>
+                                            <span>RWF {calculateMonthlyPrice()}</span>
+                                          </div>
+                                        </>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-sm text-muted-foreground">Enter daily price first</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                       
                       <FormField
@@ -541,6 +663,15 @@ const ListYourCar = () => {
                               <span className="text-muted-foreground">Price:</span>
                               <span className="font-medium">RWF {form.getValues("price")} per day</span>
                             </div>
+                            
+                            {/* Monthly Discount Review */}
+                            {form.getValues("monthlyDiscountEnabled") && (
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Monthly Discount:</span>
+                                <span className="font-medium">{form.getValues("monthlyDiscountPercentage")}% off (RWF {calculateMonthlyPrice()} for 30 days)</span>
+                              </div>
+                            )}
+                            
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">Seats:</span>
                               <span className="font-medium">{form.getValues("seats")}</span>
