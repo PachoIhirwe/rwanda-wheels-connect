@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Navigate, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -76,7 +75,6 @@ const Auth = () => {
   });
 
   useEffect(() => {
-    // Check URL params for oauth redirects
     const params = new URLSearchParams(window.location.hash.substring(1));
     const accessToken = params.get("access_token");
     const refreshToken = params.get("refresh_token");
@@ -115,7 +113,6 @@ const Auth = () => {
   };
 
   if (session) {
-    // Get the intended destination from state, or default to home
     const from = location.state?.from?.pathname || "/";
     return <Navigate to={from} replace />;
   }
@@ -161,7 +158,7 @@ const Auth = () => {
         options: {
           data: {
             phone: formattedPhone,
-            user_type: data.userType // Store user type in metadata
+            user_type: data.userType
           }
         }
       });
@@ -170,12 +167,12 @@ const Auth = () => {
 
       console.log("Sign up successful:", authData);
       
-      // Also store the user type in the profiles table
       if (authData?.user) {
         await supabase
           .from('profiles')
           .update({ 
-            user_type: data.userType 
+            user_type: data.userType,
+            phone: formattedPhone
           })
           .eq('id', authData.user.id);
       }
@@ -185,7 +182,6 @@ const Auth = () => {
         description: "Please check your email for verification link.",
       });
 
-      // Auto-switch to signin tab
       setAuthTab("signin");
     } catch (error: any) {
       console.error("Auth error:", error);

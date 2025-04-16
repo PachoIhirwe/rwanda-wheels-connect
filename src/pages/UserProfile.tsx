@@ -18,8 +18,8 @@ interface ProfileData {
   last_name: string | null;
   phone: string | null;
   user_type: string | null;
-  id_verified: string | null;
-  license_verified: string | null;
+  id_verified: boolean | null;
+  license_verified: boolean | null;
 }
 
 const UserProfile = () => {
@@ -29,8 +29,8 @@ const UserProfile = () => {
     last_name: '',
     phone: '',
     user_type: 'renter',
-    id_verified: null,
-    license_verified: null
+    id_verified: false,
+    license_verified: false
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);

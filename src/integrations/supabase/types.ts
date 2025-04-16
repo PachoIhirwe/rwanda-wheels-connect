@@ -200,25 +200,34 @@ export type Database = {
           created_at: string | null
           first_name: string | null
           id: string
+          id_verified: boolean | null
           last_name: string | null
+          license_verified: boolean | null
           phone: string | null
           updated_at: string | null
+          user_type: string | null
         }
         Insert: {
           created_at?: string | null
           first_name?: string | null
           id: string
+          id_verified?: boolean | null
           last_name?: string | null
+          license_verified?: boolean | null
           phone?: string | null
           updated_at?: string | null
+          user_type?: string | null
         }
         Update: {
           created_at?: string | null
           first_name?: string | null
           id?: string
+          id_verified?: boolean | null
           last_name?: string | null
+          license_verified?: boolean | null
           phone?: string | null
           updated_at?: string | null
+          user_type?: string | null
         }
         Relationships: []
       }
