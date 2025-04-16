@@ -14,13 +14,21 @@ serve(async (req) => {
   }
   
   try {
+    // Parse the authorization header from the request
+    const authHeader = req.headers.get('Authorization');
+    
+    if (!authHeader) {
+      console.error("No authorization header provided");
+      throw new Error('Not authenticated');
+    }
+    
     // Create a Supabase client with the Auth context
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       {
         global: {
-          headers: { Authorization: req.headers.get('Authorization')! },
+          headers: { Authorization: authHeader },
         },
       }
     )
@@ -33,12 +41,18 @@ serve(async (req) => {
 
     if (userError) {
       console.error("Error getting user:", userError.message);
-      throw new Error('Not authenticated')
+      return new Response(JSON.stringify({ error: userError.message, isAdmin: false }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
     
     if (!user) {
       console.log("No authenticated user found");
-      throw new Error('Not authenticated')
+      return new Response(JSON.stringify({ error: 'Not authenticated', isAdmin: false }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
 
     // Check if the user is the specific admin email OR has the is_admin flag in metadata
@@ -48,14 +62,15 @@ serve(async (req) => {
     
     console.log(`User ${user.email} admin check - Email match: ${isAdminEmail}, Admin flag: ${isAdminFlag}, Final result: ${isAdmin}`);
     
-    // Return the result
+    // Return the result with 200 status
     return new Response(JSON.stringify({ isAdmin }), {
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (error) {
     console.error("Error in is-admin function:", error.message);
     return new Response(JSON.stringify({ error: error.message, isAdmin: false }), {
-      status: 400,
+      status: 401, // Changed to 401 for authentication errors
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }

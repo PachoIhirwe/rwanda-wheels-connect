@@ -2,7 +2,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { CarListingFormValues } from "@/components/car-listing/CarDetailsStep";
 import { v4 as uuidv4 } from "uuid";
-import { useAuth } from "@/providers/AuthProvider";
 import { Database } from "@/integrations/supabase/types";
 
 export type CarWithImages = Database['public']['Tables']['cars']['Row'] & {
@@ -68,9 +67,10 @@ export const saveCarListing = async (
   formValues: CarListingFormValues,
   images: File[]
 ): Promise<string> => {
-  const { user } = useAuth();
+  // Get the current session directly from the supabase client
+  const { data: { session } } = await supabase.auth.getSession();
   
-  if (!user) {
+  if (!session?.user) {
     throw new Error("You must be logged in to create a car listing");
   }
   
@@ -89,7 +89,7 @@ export const saveCarListing = async (
     monthly_discount_percentage: formValues.monthlyDiscountEnabled 
       ? parseInt(formValues.monthlyDiscountPercentage || "0") 
       : null,
-    owner_id: user.id
+    owner_id: session.user.id
   };
   
   const { data: carRecord, error: carError } = await supabase

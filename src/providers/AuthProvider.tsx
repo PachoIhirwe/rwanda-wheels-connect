@@ -1,3 +1,4 @@
+
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -26,6 +27,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
 
   useEffect(() => {
     console.log("AuthProvider initializing...");
@@ -52,6 +54,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error checking session:", error.message);
       } finally {
         setIsLoading(false);
+        setInitialLoadComplete(true);
       }
       
       // Then set up auth state listener
@@ -68,16 +71,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
 
           // Only show toast for explicit sign in/out actions, not on page refresh or initial load
-          if (event === 'SIGNED_IN' && document.referrer) {
-            toast({
-              title: 'Signed in successfully',
-              description: `Welcome${newSession?.user?.email ? ` ${newSession.user.email}` : ''}!`,
-            });
-          } else if (event === 'SIGNED_OUT' && document.referrer) {
-            toast({
-              title: 'Signed out',
-              description: 'You have been signed out successfully.',
-            });
+          // And only after initial load is complete
+          if (initialLoadComplete) {
+            if (event === 'SIGNED_IN' && document.referrer) {
+              toast({
+                title: 'Signed in successfully',
+                description: `Welcome${newSession?.user?.email ? ` ${newSession.user.email}` : ''}!`,
+              });
+            } else if (event === 'SIGNED_OUT' && event !== 'INITIAL_SESSION') {
+              toast({
+                title: 'Signed out',
+                description: 'You have been signed out successfully.',
+              });
+            }
           }
         }
       ).data.subscription;
@@ -89,7 +95,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       console.log("AuthProvider cleanup, unsubscribing");
       authStateSubscription?.unsubscribe();
     };
-  }, [toast]);
+  }, [toast, initialLoadComplete]);
 
   const signOut = async () => {
     try {

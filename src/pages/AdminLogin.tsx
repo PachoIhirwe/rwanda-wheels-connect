@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -41,25 +41,25 @@ const AdminLogin = () => {
         throw error;
       }
       
+      if (!data?.session) {
+        throw new Error("Failed to establish session");
+      }
+      
       console.log("Login successful, checking admin status...");
       
       // Check if admin
-      const { data: adminCheckData, error: adminCheckError } = await supabase.functions.invoke('is-admin', {
-        method: 'POST',
+      const response = await supabase.functions.invoke('is-admin', {
         body: {},
-        headers: {
-          'Authorization': `Bearer ${data.session.access_token}`
-        }
       });
       
-      if (adminCheckError) {
-        console.error("Admin check error:", adminCheckError);
-        throw new Error("Error verifying admin privileges");
+      console.log("Admin check response:", response);
+      
+      if (response.error) {
+        console.error("Admin check error:", response.error);
+        throw new Error("Error verifying admin privileges. Please try again.");
       }
       
-      console.log("Admin check response:", adminCheckData);
-      
-      if (!adminCheckData?.isAdmin) {
+      if (!response.data?.isAdmin) {
         // Sign out if not admin
         await supabase.auth.signOut();
         throw new Error("You don't have admin privileges");
