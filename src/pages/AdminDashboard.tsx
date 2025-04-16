@@ -1,6 +1,9 @@
+import React, { useEffect } from "react";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "@/providers/AuthProvider";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
-import React, { useState } from "react";
-import { useLocation } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import {
   Tabs,
@@ -17,16 +20,35 @@ import BookingsTab from "@/components/admin/BookingsTab";
 import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
 
 const AdminDashboard = () => {
-  const location = useLocation();
-  const path = location.pathname;
-  
-  // Determine active tab based on URL path
-  const getDefaultTab = () => {
-    if (path.includes("/admin/cars")) return "listings";
-    if (path.includes("/admin/bookings")) return "bookings";
-    if (path.includes("/admin/settings")) return "settings";
-    return "listings"; // Default tab
-  };
+  const { user, session } = useAuth();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const checkAdminRole = async () => {
+      if (user) {
+        const { data, error } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .eq('role', 'admin')
+          .single();
+
+        if (error || !data) {
+          toast({
+            title: "Access Denied",
+            description: "You do not have admin privileges",
+            variant: "destructive"
+          });
+        }
+      }
+    };
+
+    checkAdminRole();
+  }, [user]);
+
+  if (!session) {
+    return <Navigate to="/auth" replace />;
+  }
 
   return (
     <AdminLayout>
@@ -51,7 +73,7 @@ const AdminDashboard = () => {
       <AdminStats />
       
       {/* Tabs content */}
-      <Tabs defaultValue={getDefaultTab()} className="mb-8">
+      <Tabs defaultValue="listings" className="mb-8">
         <TabsList className="mb-4">
           <TabsTrigger value="listings">Recent Listings</TabsTrigger>
           <TabsTrigger value="bookings">Recent Bookings</TabsTrigger>
