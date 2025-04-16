@@ -23,7 +23,9 @@ function App() {
   useEffect(() => {
     const ensureAdminExists = async () => {
       try {
-        // Use the admin API to create the user if it doesn't exist
+        console.log("Checking/creating admin user...");
+        
+        // Try to create admin user using admin API
         const { data, error } = await supabase.auth.admin.createUser({
           email: 'info@rwandawheels.com',
           password: '12345678',
@@ -34,9 +36,14 @@ function App() {
         });
         
         if (error) {
+          console.log("Admin API error:", error.message);
+          
           // If admin API fails (in development), try regular signup
-          if (error.message.includes('not authorized')) {
-            const { error: signupError } = await supabase.auth.signUp({
+          if (error.message.includes('not authorized') || error.message.includes('auth.admin')) {
+            console.log("Trying regular signup flow...");
+            
+            // Try to sign up
+            const { data: signupData, error: signupError } = await supabase.auth.signUp({
               email: 'info@rwandawheels.com',
               password: '12345678',
               options: {
@@ -46,10 +53,39 @@ function App() {
               }
             });
             
-            if (signupError && !signupError.message.includes('already')) {
-              console.error("Error creating admin user:", signupError);
+            if (signupError) {
+              // If user already exists, try updating their metadata instead
+              if (signupError.message.includes('already')) {
+                console.log("Admin user exists, attempting to sign in and update metadata...");
+                
+                // Sign in to get the session
+                const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+                  email: 'info@rwandawheels.com',
+                  password: '12345678',
+                });
+                
+                if (signInError) {
+                  console.error("Error signing in as admin:", signInError);
+                } else {
+                  // Update the user metadata to ensure they have admin flag
+                  const { error: updateError } = await supabase.auth.updateUser({
+                    data: { is_admin: true }
+                  });
+                  
+                  if (updateError) {
+                    console.error("Error updating admin metadata:", updateError);
+                  } else {
+                    console.log("Admin metadata updated successfully");
+                    
+                    // Sign out to avoid affecting the current session
+                    await supabase.auth.signOut();
+                  }
+                }
+              } else {
+                console.error("Error creating admin user:", signupError);
+              }
             } else {
-              console.log("Admin user exists or was created successfully via signup");
+              console.log("Admin user created successfully via signup");
             }
           } else {
             console.error("Error creating admin user:", error);

@@ -31,7 +31,13 @@ serve(async (req) => {
       error: userError,
     } = await supabaseClient.auth.getUser()
 
-    if (userError || !user) {
+    if (userError) {
+      console.error("Error getting user:", userError.message);
+      throw new Error('Not authenticated')
+    }
+    
+    if (!user) {
+      console.log("No authenticated user found");
       throw new Error('Not authenticated')
     }
 
@@ -40,7 +46,7 @@ serve(async (req) => {
     const isAdminFlag = user.user_metadata?.is_admin === true;
     const isAdmin = isAdminEmail || isAdminFlag;
     
-    console.log(`User ${user.email} is admin: ${isAdmin} (email match: ${isAdminEmail}, flag: ${isAdminFlag})`);
+    console.log(`User ${user.email} admin check - Email match: ${isAdminEmail}, Admin flag: ${isAdminFlag}, Final result: ${isAdmin}`);
     
     // Return the result
     return new Response(JSON.stringify({ isAdmin }), {

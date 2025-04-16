@@ -24,6 +24,8 @@ const AdminLogin = () => {
     setIsLoading(true);
     
     try {
+      console.log("Attempting login with email:", email);
+      
       // Check if the email is the admin email
       if (email !== 'info@rwandawheels.com') {
         throw new Error("Invalid admin credentials");
@@ -34,7 +36,12 @@ const AdminLogin = () => {
         password,
       });
       
-      if (error) throw error;
+      if (error) {
+        console.error("Login error:", error.message);
+        throw error;
+      }
+      
+      console.log("Login successful, checking admin status...");
       
       // Check if admin
       const { data: adminCheckData, error: adminCheckError } = await supabase.functions.invoke('is-admin', {
@@ -45,7 +52,14 @@ const AdminLogin = () => {
         }
       });
       
-      if (adminCheckError || !adminCheckData?.isAdmin) {
+      if (adminCheckError) {
+        console.error("Admin check error:", adminCheckError);
+        throw new Error("Error verifying admin privileges");
+      }
+      
+      console.log("Admin check response:", adminCheckData);
+      
+      if (!adminCheckData?.isAdmin) {
         // Sign out if not admin
         await supabase.auth.signOut();
         throw new Error("You don't have admin privileges");
