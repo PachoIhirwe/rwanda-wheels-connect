@@ -35,9 +35,8 @@ serve(async (req) => {
       throw new Error('Not authenticated')
     }
 
-    // Check if the user is an admin by email domain for now
-    // In a production app, you would check a proper roles table
-    const isAdmin = user.email?.endsWith('@rwandawheels.com') || user.email === 'admin@example.com'
+    // Check if the user is the specific admin email
+    const isAdmin = user.email === 'info@rwandawheels.com';
     
     // Return the result
     return new Response(JSON.stringify({ isAdmin }), {

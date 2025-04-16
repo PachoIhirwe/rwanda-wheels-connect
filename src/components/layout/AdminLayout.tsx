@@ -1,6 +1,6 @@
 
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { 
   Car, Users, Settings, CreditCard, BarChart, Package,
@@ -8,6 +8,9 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useAuth } from '@/providers/AuthProvider';
+import { checkFirstAdminLogin, markAdminFirstLoginComplete } from '@/utils/adminSetup';
+import PasswordResetDialog from '@/components/admin/PasswordResetDialog';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -15,8 +18,24 @@ interface AdminLayoutProps {
 
 const AdminLayout = ({ children }: AdminLayoutProps) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showPasswordReset, setShowPasswordReset] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const { user, signOut } = useAuth();
+  
+  useEffect(() => {
+    const checkAdmin = async () => {
+      if (user?.email === 'info@rwandawheels.com') {
+        const isFirstLogin = await checkFirstAdminLogin(user.email);
+        if (isFirstLogin) {
+          setShowPasswordReset(true);
+        }
+      }
+    };
+    
+    checkAdmin();
+  }, [user]);
   
   const navItems = [
     {
@@ -57,8 +76,24 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
            (path !== '/admin' && location.pathname.startsWith(path));
   };
   
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/auth');
+  };
+  
+  const handlePasswordResetComplete = () => {
+    markAdminFirstLoginComplete();
+  };
+  
   return (
     <div className="flex min-h-screen overflow-hidden bg-muted/20">
+      {/* Password Reset Dialog */}
+      <PasswordResetDialog 
+        isOpen={showPasswordReset} 
+        onOpenChange={setShowPasswordReset}
+        onComplete={handlePasswordResetComplete}
+      />
+      
       {/* Mobile sidebar toggle */}
       {isMobile && (
         <Button 
@@ -108,12 +143,10 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
           <Button
             variant="outline"
             className="w-full justify-start gap-2"
-            asChild
+            onClick={handleLogout}
           >
-            <Link to="/">
-              <LogOut className="h-4 w-4" />
-              Log out
-            </Link>
+            <LogOut className="h-4 w-4" />
+            Log out
           </Button>
         </div>
       </aside>

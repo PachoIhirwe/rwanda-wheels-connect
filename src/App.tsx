@@ -1,5 +1,6 @@
 
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useEffect } from "react";
 import Index from "@/pages/Index";
 import NotFound from "@/pages/NotFound";
 import Auth from "@/pages/Auth";
@@ -14,8 +15,38 @@ import AiAssistant from "@/pages/AiAssistant";
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { AgreementProvider } from "@/providers/AgreementProvider";
+import { supabase } from "@/integrations/supabase/client";
 
 function App() {
+  // Ensure admin user exists on app start
+  useEffect(() => {
+    const ensureAdminExists = async () => {
+      try {
+        // Check if admin exists
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: 'info@rwandawheels.com',
+          password: '12345678',
+        });
+        
+        // Admin doesn't exist, create it
+        if (error && error.message.includes('Invalid login credentials')) {
+          await supabase.auth.signUp({
+            email: 'info@rwandawheels.com',
+            password: '12345678',
+          });
+          console.log("Admin user created successfully");
+        } else if (data) {
+          // Admin exists, sign out
+          await supabase.auth.signOut();
+        }
+      } catch (error) {
+        console.error("Error ensuring admin exists:", error);
+      }
+    };
+    
+    ensureAdminExists();
+  }, []);
+  
   return (
     <AuthProvider>
       <AgreementProvider>

@@ -1,5 +1,7 @@
 
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 import {
   Card,
   CardContent,
@@ -18,71 +20,125 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, ArrowUpRight, FileDown } from "lucide-react";
+import { Search, ArrowUpRight, FileDown, Loader2 } from "lucide-react";
 
-// Mock recent bookings
-const recentBookings = [
-  {
-    id: 1,
-    car: "Toyota Land Cruiser",
-    renter: "John Doe",
-    startDate: "2023-04-10",
-    endDate: "2023-04-14",
-    amount: 320000,
-    status: "confirmed",
-  },
-  {
-    id: 2,
-    car: "Hyundai Tucson",
-    renter: "Sarah Smith",
-    startDate: "2023-04-12",
-    endDate: "2023-04-15",
-    amount: 190000,
-    status: "confirmed",
-  },
-  {
-    id: 3,
-    car: "Honda CR-V",
-    renter: "Michael Brown",
-    startDate: "2023-04-15",
-    endDate: "2023-04-17",
-    amount: 150000,
-    status: "pending",
-  },
-  {
-    id: 4,
-    car: "Kia Sportage",
-    renter: "Emily Johnson",
-    startDate: "2023-04-16",
-    endDate: "2023-04-20",
-    amount: 280000,
-    status: "canceled",
-  },
-  {
-    id: 5,
-    car: "Toyota Fortuner",
-    renter: "David Wilson",
-    startDate: "2023-04-18",
-    endDate: "2023-04-22",
-    amount: 300000,
-    status: "confirmed",
-  },
-];
-
-const getStatusBadge = (status: string) => {
-  switch (status) {
-    case "pending":
-      return <Badge variant="outline" className="bg-yellow-50 text-amber-700 hover:bg-yellow-50">Pending</Badge>;
-    case "confirmed":
-      return <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50">Confirmed</Badge>;
-    case "canceled":
-      return <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50">Canceled</Badge>;
-    default:
-      return <Badge variant="outline">{status}</Badge>;
-  }
-};
+interface Booking {
+  id: string;
+  car: string;
+  renter: string;
+  startDate: string;
+  endDate: string;
+  amount: number;
+  status: string;
+}
 
 const BookingsTab = () => {
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const { toast } = useToast();
+  
+  useEffect(() => {
+    fetchBookings();
+  }, []);
+  
+  const fetchBookings = async () => {
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('bookings')
+        .select(`
+          id, 
+          start_date, 
+          end_date, 
+          total_price, 
+          status,
+          cars:car_id (make, model),
+          renters:renter_id (first_name, last_name)
+        `)
+        .order('created_at', { ascending: false });
+      
+      if (error) throw error;
+      
+      // Format the data
+      const formattedBookings = data.map(booking => ({
+        id: booking.id,
+        car: booking.cars ? `${booking.cars.make} ${booking.cars.model}` : 'Unknown',
+        renter: booking.renters ? `${booking.renters.first_name} ${booking.renters.last_name}` : 'Unknown',
+        startDate: booking.start_date,
+        endDate: booking.end_date,
+        amount: booking.total_price,
+        status: booking.status || 'pending'
+      }));
+      
+      setBookings(formattedBookings);
+    } catch (error) {
+      console.error("Error fetching bookings:", error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch bookings",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+  };
+  
+  // Filter bookings based on search term
+  const filteredBookings = bookings.filter(booking => 
+    booking.car.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    booking.renter.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    booking.status.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "pending":
+        return <Badge variant="outline" className="bg-yellow-50 text-amber-700 hover:bg-yellow-50">Pending</Badge>;
+      case "confirmed":
+        return <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50">Confirmed</Badge>;
+      case "canceled":
+        return <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50">Canceled</Badge>;
+      case "completed":
+        return <Badge variant="outline" className="bg-blue-50 text-blue-700 hover:bg-blue-50">Completed</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+  
+  const handleExport = () => {
+    // Generate CSV content
+    const headers = ["Car", "Renter", "Start Date", "End Date", "Amount", "Status"];
+    const csvContent = 
+      headers.join(",") + 
+      "\n" + 
+      filteredBookings.map(booking => 
+        `"${booking.car}","${booking.renter}","${booking.startDate}","${booking.endDate}","${booking.amount}","${booking.status}"`
+      ).join("\n");
+      
+    // Create download link
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `bookings-${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+  
+  const viewBookingDetails = (id: string) => {
+    // In a real application, this would navigate to a booking details page
+    toast({
+      title: "View Booking Details",
+      description: `Viewing details for booking ${id}`,
+    });
+  };
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -97,47 +153,68 @@ const BookingsTab = () => {
               type="search"
               placeholder="Search bookings..."
               className="pl-8 w-[200px]"
+              value={searchTerm}
+              onChange={handleSearch}
             />
           </div>
-          <Button variant="outline" size="sm" className="h-9">
+          <Button variant="outline" size="sm" className="h-9" onClick={handleExport}>
             <FileDown className="mr-2 h-4 w-4" />
             Export
           </Button>
         </div>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Car</TableHead>
-              <TableHead>Renter</TableHead>
-              <TableHead>Dates</TableHead>
-              <TableHead>Amount</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {recentBookings.map((booking) => (
-              <TableRow key={booking.id}>
-                <TableCell>{booking.car}</TableCell>
-                <TableCell>{booking.renter}</TableCell>
-                <TableCell>
-                  {booking.startDate} to {booking.endDate}
-                </TableCell>
-                <TableCell>RWF {booking.amount.toLocaleString()}</TableCell>
-                <TableCell>{getStatusBadge(booking.status)}</TableCell>
-                <TableCell>
-                  <div className="flex space-x-2">
-                    <Button variant="outline" size="sm" className="h-8 w-8 p-0">
-                      <ArrowUpRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </TableCell>
+        {isLoading ? (
+          <div className="flex justify-center items-center p-8">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Car</TableHead>
+                <TableHead>Renter</TableHead>
+                <TableHead>Dates</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {filteredBookings.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-6 text-muted-foreground">
+                    No bookings found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredBookings.map((booking) => (
+                  <TableRow key={booking.id}>
+                    <TableCell>{booking.car}</TableCell>
+                    <TableCell>{booking.renter}</TableCell>
+                    <TableCell>
+                      {booking.startDate} to {booking.endDate}
+                    </TableCell>
+                    <TableCell>RWF {booking.amount.toLocaleString()}</TableCell>
+                    <TableCell>{getStatusBadge(booking.status)}</TableCell>
+                    <TableCell>
+                      <div className="flex space-x-2">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="h-8 w-8 p-0"
+                          onClick={() => viewBookingDetails(booking.id)}
+                        >
+                          <ArrowUpRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   );

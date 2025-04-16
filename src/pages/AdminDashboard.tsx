@@ -30,10 +30,16 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     const checkAdminRole = async () => {
-      if (user) {
+      if (user && session) {
         try {
-          // Call the Supabase function to check if the user is an admin
-          const { data, error } = await supabase.rpc('is_admin');
+          // Call the is-admin edge function to check if the user is an admin
+          const { data, error } = await supabase.functions.invoke('is-admin', {
+            method: 'POST',
+            body: {},
+            headers: {
+              'Authorization': `Bearer ${session.access_token}`
+            }
+          });
           
           if (error) {
             console.error("Error checking admin role:", error);
@@ -44,9 +50,9 @@ const AdminDashboard = () => {
               variant: "destructive"
             });
           } else {
-            setIsAdmin(!!data);
+            setIsAdmin(!!data?.isAdmin);
             
-            if (!data) {
+            if (!data?.isAdmin) {
               toast({
                 title: "Access Denied",
                 description: "You do not have admin privileges",
@@ -67,7 +73,7 @@ const AdminDashboard = () => {
     };
 
     checkAdminRole();
-  }, [user, toast]);
+  }, [user, session, toast]);
 
   // Redirect to auth page if not logged in
   if (!session) {
