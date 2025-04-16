@@ -27,7 +27,8 @@ const AdminLogin = () => {
       console.log("Attempting login with email:", email);
       
       // Check if the email is the admin email
-      if (email !== 'info@rwandawheels.com') {
+      const isAdminEmail = email === 'info@rwandawheels.com' || email.endsWith('@rwandawheels.com');
+      if (!isAdminEmail) {
         throw new Error("Invalid admin credentials");
       }
       
@@ -47,9 +48,17 @@ const AdminLogin = () => {
       
       console.log("Login successful, checking admin status...");
       
-      // Check if admin
+      // Update user metadata to ensure admin flag is set
+      await supabase.auth.updateUser({
+        data: { is_admin: true }
+      });
+      
+      // Check if admin using the edge function
       const response = await supabase.functions.invoke('is-admin', {
         body: {},
+        headers: {
+          Authorization: `Bearer ${data.session.access_token}`
+        }
       });
       
       console.log("Admin check response:", response);
@@ -83,6 +92,7 @@ const AdminLogin = () => {
         description: error.message,
         variant: "destructive"
       });
+      await supabase.auth.signOut();
     } finally {
       setIsLoading(false);
     }

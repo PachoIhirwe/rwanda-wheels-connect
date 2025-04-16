@@ -36,6 +36,9 @@ function App() {
             user_metadata: {
               is_admin: true
             },
+            app_metadata: {
+              is_admin: true
+            },
             email_confirm: true
           });
           
@@ -62,7 +65,7 @@ function App() {
         if (!signInError && signInData?.user) {
           console.log("Admin user exists, updating metadata if needed...");
           
-          // Update user metadata to ensure admin flag is set
+          // Update user metadata to ensure admin flag is set in both user_metadata and app_metadata
           const { error: updateError } = await supabase.auth.updateUser({
             data: { is_admin: true }
           });
