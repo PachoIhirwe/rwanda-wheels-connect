@@ -50,7 +50,7 @@ const CarListingsTab = () => {
     setIsLoading(true);
     try {
       // Fetch car listings from the database
-      const { data, error } = await supabase
+      const { data: carsData, error: carsError } = await supabase
         .from('cars')
         .select(`
           id, 
@@ -59,24 +59,37 @@ const CarListingsTab = () => {
           location, 
           available, 
           created_at,
-          owner_id,
-          profiles:owner_id (first_name, last_name)
+          owner_id
         `)
         .order('created_at', { ascending: false });
       
-      if (error) throw error;
+      if (carsError) throw carsError;
       
-      // Format the data
-      const formattedListings = data.map(item => ({
-        id: item.id,
-        car: `${item.make} ${item.model}`,
-        make: item.make,
-        model: item.model,
-        owner: item.profiles ? `${item.profiles.first_name} ${item.profiles.last_name}` : 'Unknown',
-        location: item.location,
-        status: item.available ? "approved" : "pending",
-        date: new Date(item.created_at).toISOString().split('T')[0]
-      }));
+      // Create an array to hold the formatted listings
+      const formattedListings: CarListing[] = [];
+      
+      // Process each car
+      for (const car of carsData) {
+        // Get owner details
+        const { data: ownerData, error: ownerError } = await supabase
+          .from('profiles')
+          .select('first_name, last_name')
+          .eq('id', car.owner_id)
+          .single();
+        
+        if (ownerError) console.error("Error fetching owner details:", ownerError);
+        
+        formattedListings.push({
+          id: car.id,
+          car: `${car.make} ${car.model}`,
+          make: car.make,
+          model: car.model,
+          owner: ownerData ? `${ownerData.first_name} ${ownerData.last_name}` : 'Unknown',
+          location: car.location,
+          status: car.available ? "approved" : "pending",
+          date: new Date(car.created_at).toISOString().split('T')[0]
+        });
+      }
       
       setListings(formattedListings);
     } catch (error) {

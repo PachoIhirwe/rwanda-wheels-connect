@@ -45,7 +45,8 @@ const BookingsTab = () => {
   const fetchBookings = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
+      // First fetch all bookings
+      const { data: bookingsData, error: bookingsError } = await supabase
         .from('bookings')
         .select(`
           id, 
@@ -53,23 +54,46 @@ const BookingsTab = () => {
           end_date, 
           total_price, 
           status,
-          cars:car_id (make, model),
-          renters:renter_id (first_name, last_name)
+          car_id,
+          renter_id
         `)
         .order('created_at', { ascending: false });
       
-      if (error) throw error;
+      if (bookingsError) throw bookingsError;
       
-      // Format the data
-      const formattedBookings = data.map(booking => ({
-        id: booking.id,
-        car: booking.cars ? `${booking.cars.make} ${booking.cars.model}` : 'Unknown',
-        renter: booking.renters ? `${booking.renters.first_name} ${booking.renters.last_name}` : 'Unknown',
-        startDate: booking.start_date,
-        endDate: booking.end_date,
-        amount: booking.total_price,
-        status: booking.status || 'pending'
-      }));
+      // Create an array to hold the formatted bookings
+      const formattedBookings: Booking[] = [];
+      
+      // Process each booking
+      for (const booking of bookingsData) {
+        // Get car details
+        const { data: carData, error: carError } = await supabase
+          .from('cars')
+          .select('make, model')
+          .eq('id', booking.car_id)
+          .single();
+        
+        if (carError) console.error("Error fetching car details:", carError);
+        
+        // Get renter details
+        const { data: renterData, error: renterError } = await supabase
+          .from('profiles')
+          .select('first_name, last_name')
+          .eq('id', booking.renter_id)
+          .single();
+        
+        if (renterError) console.error("Error fetching renter details:", renterError);
+        
+        formattedBookings.push({
+          id: booking.id,
+          car: carData ? `${carData.make} ${carData.model}` : 'Unknown',
+          renter: renterData ? `${renterData.first_name} ${renterData.last_name}` : 'Unknown',
+          startDate: booking.start_date,
+          endDate: booking.end_date,
+          amount: booking.total_price,
+          status: booking.status || 'pending'
+        });
+      }
       
       setBookings(formattedBookings);
     } catch (error) {
