@@ -30,46 +30,72 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     console.log("AuthProvider initializing...");
+    let authStateSubscription: { unsubscribe: () => void } | null = null;
     
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, newSession) => {
-        console.log("Auth state changed:", event, newSession?.user?.email);
-        setSession(newSession);
-        setUser(newSession?.user ?? null);
-
-        if (event === 'SIGNED_IN') {
-          toast({
-            title: 'Signed in successfully',
-            description: `Welcome${newSession?.user?.email ? ` ${newSession.user.email}` : ''}!`,
-          });
-        } else if (event === 'SIGNED_OUT') {
-          toast({
-            title: 'Signed out',
-            description: 'You have been signed out successfully.',
-          });
+    // Initialize authentication
+    const initAuth = async () => {
+      try {
+        // First check for existing session
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        
+        if (sessionError) {
+          throw sessionError;
         }
+        
+        if (sessionData?.session) {
+          console.log("Initial session found:", sessionData.session.user.email);
+          setSession(sessionData.session);
+          setUser(sessionData.session.user);
+        } else {
+          console.log("No initial session found");
+        }
+      } catch (error: any) {
+        console.error("Error checking session:", error.message);
+      } finally {
+        setIsLoading(false);
       }
-    );
+      
+      // Then set up auth state listener
+      authStateSubscription = supabase.auth.onAuthStateChange(
+        (event, newSession) => {
+          console.log("Auth state changed:", event, newSession?.user?.email);
+          
+          if (newSession) {
+            setSession(newSession);
+            setUser(newSession.user);
+          } else {
+            setSession(null);
+            setUser(null);
+          }
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
-      console.log("Initial session check:", currentSession?.user?.email || "No session");
-      setSession(currentSession);
-      setUser(currentSession?.user ?? null);
-      setIsLoading(false);
-    });
+          if (event === 'SIGNED_IN') {
+            toast({
+              title: 'Signed in successfully',
+              description: `Welcome${newSession?.user?.email ? ` ${newSession.user.email}` : ''}!`,
+            });
+          } else if (event === 'SIGNED_OUT') {
+            toast({
+              title: 'Signed out',
+              description: 'You have been signed out successfully.',
+            });
+          }
+        }
+      ).data.subscription;
+    };
+
+    initAuth();
 
     return () => {
       console.log("AuthProvider cleanup, unsubscribing");
-      subscription.unsubscribe();
+      authStateSubscription?.unsubscribe();
     };
   }, [toast]);
 
   const signOut = async () => {
     try {
       console.log("Signing out...");
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
     } catch (error: any) {
       console.error('Error signing out:', error.message);
       toast({
@@ -83,7 +109,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const refreshUser = async () => {
     try {
       console.log("Refreshing user data...");
-      const { data } = await supabase.auth.getUser();
+      const { data, error } = await supabase.auth.getUser();
+      if (error) throw error;
+      
       if (data?.user) {
         console.log("User refreshed:", data.user.email);
         setUser(data.user);

@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+
+import React, { useState, useEffect } from "react";
+import { Navigate, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,37 +8,111 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, EyeOff, Mail, Phone, Lock } from "lucide-react";
+import { Eye, EyeOff, Mail, Phone, Lock, Loader2 } from "lucide-react";
 import Layout from "@/components/layout/Layout";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useAuth } from "@/providers/AuthProvider";
+import { 
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage
+} from "@/components/ui/form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import * as z from "zod";
+
+const signInSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters")
+});
+
+const signUpSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  phone: z.string().min(9, "Please enter a valid phone number"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  confirmPassword: z.string().min(6, "Password must be at least 6 characters")
+}).refine(data => data.password === data.confirmPassword, {
+  message: "Passwords do not match",
+  path: ["confirmPassword"]
+});
 
 const Auth = () => {
+  const [authTab, setAuthTab] = useState<"signin" | "signup">("signin");
   const [isLoading, setIsLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"email" | "phone">("email");
   const [showPassword, setShowPassword] = useState(false);
-  const [formData, setFormData] = useState({
-    email: "",
-    phone: "",
-    password: "",
-    confirmPassword: "",
-    otp: "",
-  });
+  const [otp, setOtp] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const { session } = useAuth();
 
-  if (session) {
-    return <Navigate to="/" />;
-  }
+  const signInForm = useForm({
+    resolver: zodResolver(signInSchema),
+    defaultValues: {
+      email: "",
+      password: ""
+    }
+  });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: value,
-    });
+  const signUpForm = useForm({
+    resolver: zodResolver(signUpSchema),
+    defaultValues: {
+      email: "",
+      phone: "",
+      password: "",
+      confirmPassword: ""
+    }
+  });
+
+  useEffect(() => {
+    // Check URL params for oauth redirects
+    const params = new URLSearchParams(window.location.hash.substring(1));
+    const accessToken = params.get("access_token");
+    const refreshToken = params.get("refresh_token");
+    
+    if (accessToken && refreshToken) {
+      handleOAuthCallback(accessToken, refreshToken);
+    }
+  }, []);
+
+  const handleOAuthCallback = async (accessToken: string, refreshToken: string) => {
+    try {
+      setIsLoading(true);
+      const { data, error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken
+      });
+      
+      if (error) throw error;
+      
+      toast({
+        title: "Signed in successfully",
+        description: "Welcome to Rwanda Wheels Connect!"
+      });
+      
+      navigate("/");
+    } catch (error: any) {
+      console.error("OAuth callback error:", error);
+      toast({
+        title: "Authentication error",
+        description: error.message,
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
+
+  if (session) {
+    // Get the intended destination from state, or default to home
+    const from = location.state?.from?.pathname || "/";
+    return <Navigate to={from} replace />;
+  }
 
   const formatRwandaPhoneNumber = (phone: string): string => {
     let cleaned = phone.replace(/\D/g, "");
@@ -54,88 +129,46 @@ const Auth = () => {
   };
 
   const validatePhone = (phone: string): boolean => {
-    const rwandaPhoneRegex = /^(250|07|\+250)[0-9]{8}$/;
+    const rwandaPhoneRegex = /^(250|07|\+250)[0-9]{8,9}$/;
     return rwandaPhoneRegex.test(phone);
   };
 
-  const handleSignUp = async () => {
+  const handleSignUp = async (data: z.infer<typeof signUpSchema>) => {
     setIsLoading(true);
     try {
-      if (authMode === "email") {
-        if (!formData.email || !formData.password) {
-          throw new Error("Email and password are required");
-        }
-        
-        if (formData.password !== formData.confirmPassword) {
-          toast({
-            title: "Passwords do not match",
-            description: "Please ensure your passwords match.",
-            variant: "destructive",
-          });
-          setIsLoading(false);
-          return;
-        }
-
-        if (!formData.phone || !validatePhone(formData.phone)) {
-          toast({
-            title: "Invalid Phone Number",
-            description: "Please enter a valid Rwanda phone number.",
-            variant: "destructive",
-          });
-          setIsLoading(false);
-          return;
-        }
-
-        console.log("Attempting to sign up with email:", formData.email);
-        const { data, error } = await supabase.auth.signUp({
-          email: formData.email,
-          password: formData.password,
-          options: {
-            data: {
-              phone: formatRwandaPhoneNumber(formData.phone)
-            }
-          }
-        });
-
-        if (error) throw error;
-        
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .update({ phone: formatRwandaPhoneNumber(formData.phone) })
-          .eq('id', data.user?.id);
-
-        if (profileError) throw profileError;
-        
-        console.log("Sign up successful:", data);
+      const formattedPhone = formatRwandaPhoneNumber(data.phone);
+      
+      if (!validatePhone(formattedPhone)) {
         toast({
-          title: "Account created successfully!",
-          description: "Please check your email for verification link.",
+          title: "Invalid Phone Number",
+          description: "Please enter a valid Rwanda phone number.",
+          variant: "destructive",
         });
-      } else {
-        const phoneNumber = formatRwandaPhoneNumber(formData.phone);
-        
-        if (!validatePhone(phoneNumber)) {
-          toast({
-            title: "Invalid phone number",
-            description: "Please enter a valid Rwanda phone number.",
-            variant: "destructive",
-          });
-          setIsLoading(false);
-          return;
-        }
-
-        console.log("Attempting to sign in with OTP to phone:", phoneNumber);
-        const { error } = await supabase.auth.signInWithOtp({
-          phone: phoneNumber,
-        });
-
-        if (error) throw error;
-
-        toast({
-          title: "OTP sent",
-          description: "Please check your phone for the verification code.",
-        });
+        setIsLoading(false);
+        return;
       }
+
+      console.log("Attempting to sign up with email:", data.email);
+      const { data: authData, error } = await supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
+        options: {
+          data: {
+            phone: formattedPhone
+          }
+        }
+      });
+
+      if (error) throw error;
+
+      console.log("Sign up successful:", authData);
+      toast({
+        title: "Account created successfully!",
+        description: "Please check your email for verification link.",
+      });
+
+      // Auto-switch to signin tab
+      setAuthTab("signin");
     } catch (error: any) {
       console.error("Auth error:", error);
       toast({
@@ -148,46 +181,95 @@ const Auth = () => {
     }
   };
 
-  const handleSignIn = async () => {
+  const handleSignIn = async (data: z.infer<typeof signInSchema>) => {
     setIsLoading(true);
     try {
-      if (authMode === "email") {
-        if (!formData.email || !formData.password) {
-          throw new Error("Email and password are required");
-        }
-        
-        console.log("Attempting to sign in with email:", formData.email);
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: formData.email,
-          password: formData.password,
-        });
+      console.log("Attempting to sign in with email:", data.email);
+      const { data: authData, error } = await supabase.auth.signInWithPassword({
+        email: data.email,
+        password: data.password,
+      });
 
-        if (error) throw error;
-        
-        console.log("Sign in successful:", data);
-        navigate("/");
-      } else {
-        if (!formData.phone || !formData.otp) {
-          throw new Error("Phone number and verification code are required");
-        }
-        
-        console.log("Attempting to verify OTP for phone:", formatRwandaPhoneNumber(formData.phone));
-        const { error } = await supabase.auth.verifyOtp({
-          phone: formatRwandaPhoneNumber(formData.phone),
-          token: formData.otp,
-          type: "sms",
-        });
-
-        if (error) throw error;
-
-        console.log("OTP verification successful");
-        navigate("/");
-      }
+      if (error) throw error;
+      
+      console.log("Sign in successful:", authData);
     } catch (error: any) {
       console.error("Auth error:", error);
       toast({
         title: "Error",
         description: error.message || "An error occurred during sign in.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePhoneSendOTP = async () => {
+    setIsLoading(true);
+    try {
+      const formattedPhone = formatRwandaPhoneNumber(phoneNumber);
+      
+      if (!validatePhone(formattedPhone)) {
+        toast({
+          title: "Invalid Phone Number",
+          description: "Please enter a valid Rwanda phone number.",
+          variant: "destructive",
+        });
+        setIsLoading(false);
+        return;
+      }
+
+      console.log("Attempting to sign in with OTP to phone:", formattedPhone);
+      const { error } = await supabase.auth.signInWithOtp({
+        phone: formattedPhone,
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "OTP sent",
+        description: "Please check your phone for the verification code.",
+      });
+    } catch (error: any) {
+      console.error("Auth error:", error);
+      toast({
+        title: "Error",
+        description: error.message || "An error occurred sending OTP.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyOTP = async () => {
+    if (!phoneNumber || !otp) {
+      toast({
+        title: "Missing information",
+        description: "Phone number and verification code are required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      console.log("Attempting to verify OTP for phone:", formatRwandaPhoneNumber(phoneNumber));
+      const { error } = await supabase.auth.verifyOtp({
+        phone: formatRwandaPhoneNumber(phoneNumber),
+        token: otp,
+        type: "sms",
+      });
+
+      if (error) throw error;
+
+      console.log("OTP verification successful");
+    } catch (error: any) {
+      console.error("Auth error:", error);
+      toast({
+        title: "Error",
+        description: error.message || "An error occurred during verification.",
         variant: "destructive",
       });
     } finally {
@@ -201,7 +283,7 @@ const Auth = () => {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth`,
+          redirectTo: `${window.location.origin}/auth`
         },
       });
 
@@ -218,13 +300,6 @@ const Auth = () => {
     }
   };
 
-  const handleOTPChange = (value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      otp: value,
-    }));
-  };
-
   return (
     <Layout>
       <div className="container max-w-md py-12">
@@ -236,220 +311,271 @@ const Auth = () => {
             </p>
           </div>
 
-          <Tabs defaultValue="signin" className="w-full">
+          <Tabs defaultValue={authTab} value={authTab} onValueChange={(value) => setAuthTab(value as "signin" | "signup")} className="w-full">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="signin">Sign In</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
 
             <TabsContent value="signup" className="space-y-4 py-4">
-              {authMode === "email" && (
-                <>
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-email">Email</Label>
-                    <Input
-                      id="signup-email"
+              <Form {...signUpForm}>
+                <form onSubmit={signUpForm.handleSubmit(handleSignUp)} className="space-y-4">
+                  <FormField
+                    control={signUpForm.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input placeholder="you@example.com" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={signUpForm.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Phone Number</FormLabel>
+                        <FormControl>
+                          <Input placeholder="07XXXXXXXX" {...field} />
+                        </FormControl>
+                        <p className="text-xs text-muted-foreground">
+                          Format: 07XXXXXXXX or 250XXXXXXXXX
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={signUpForm.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Password</FormLabel>
+                        <FormControl>
+                          <div className="relative">
+                            <Input 
+                              type={showPassword ? "text" : "password"} 
+                              placeholder="••••••••"
+                              {...field} 
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="absolute right-0 top-0 h-full px-3"
+                              onClick={() => setShowPassword(!showPassword)}
+                            >
+                              {showPassword ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={signUpForm.control}
+                    name="confirmPassword"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Confirm Password</FormLabel>
+                        <FormControl>
+                          <div className="relative">
+                            <Input 
+                              type={showPassword ? "text" : "password"} 
+                              placeholder="••••••••"
+                              {...field} 
+                            />
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <Button
+                    className="w-full"
+                    type="submit"
+                    disabled={isLoading}
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Creating Account...
+                      </>
+                    ) : (
+                      "Create Account"
+                    )}
+                  </Button>
+                </form>
+              </Form>
+            </TabsContent>
+
+            <TabsContent value="signin" className="space-y-4 py-4">
+              <div className="flex justify-center space-x-4">
+                <Button
+                  type="button"
+                  variant={authMode === "email" ? "default" : "outline"}
+                  onClick={() => setAuthMode("email")}
+                  className="flex-1"
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  Email
+                </Button>
+                <Button
+                  type="button"
+                  variant={authMode === "phone" ? "default" : "outline"}
+                  onClick={() => setAuthMode("phone")}
+                  className="flex-1"
+                >
+                  <Phone className="mr-2 h-4 w-4" />
+                  Phone
+                </Button>
+              </div>
+
+              {authMode === "email" ? (
+                <Form {...signInForm}>
+                  <form onSubmit={signInForm.handleSubmit(handleSignIn)} className="space-y-4">
+                    <FormField
+                      control={signInForm.control}
                       name="email"
-                      type="email"
-                      placeholder="you@example.com"
-                      required
-                      value={formData.email}
-                      onChange={handleChange}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <FormControl>
+                            <Input placeholder="you@example.com" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
                     />
-                  </div>
+                    
+                    <FormField
+                      control={signInForm.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Password</FormLabel>
+                          <FormControl>
+                            <div className="relative">
+                              <Input 
+                                type={showPassword ? "text" : "password"} 
+                                placeholder="••••••••"
+                                {...field} 
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="absolute right-0 top-0 h-full px-3"
+                                onClick={() => setShowPassword(!showPassword)}
+                              >
+                                {showPassword ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </div>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <Button
+                      className="w-full"
+                      type="submit" 
+                      disabled={isLoading}
+                    >
+                      {isLoading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Signing in...
+                        </>
+                      ) : (
+                        "Sign In"
+                      )}
+                    </Button>
+                  </form>
+                </Form>
+              ) : (
+                <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="signup-phone">Phone Number</Label>
+                    <Label htmlFor="signin-phone">Phone Number</Label>
                     <Input
-                      id="signup-phone"
-                      name="phone"
+                      id="signin-phone"
                       type="tel"
                       placeholder="07XXXXXXXX"
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value)}
                       required
-                      value={formData.phone}
-                      onChange={handleChange}
                     />
                     <p className="text-xs text-muted-foreground">
                       Format: 07XXXXXXXX or 250XXXXXXXXX
                     </p>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signup-password">Password</Label>
-                    <div className="relative">
-                      <Input
-                        id="signup-password"
-                        name="password"
-                        type={showPassword ? "text" : "password"}
-                        placeholder="••••••••"
-                        required
-                        value={formData.password}
-                        onChange={handleChange}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-0 top-0 h-full px-3"
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </div>
+                    <Label htmlFor="otp">Verification Code</Label>
+                    <InputOTP
+                      maxLength={6}
+                      value={otp}
+                      onChange={setOtp}
+                    >
+                      <InputOTPGroup>
+                        <InputOTPSlot index={0} />
+                        <InputOTPSlot index={1} />
+                        <InputOTPSlot index={2} />
+                        <InputOTPSlot index={3} />
+                        <InputOTPSlot index={4} />
+                        <InputOTPSlot index={5} />
+                      </InputOTPGroup>
+                    </InputOTP>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signup-confirm-password">Confirm Password</Label>
-                    <div className="relative">
-                      <Input
-                        id="signup-confirm-password"
-                        name="confirmPassword"
-                        type={showPassword ? "text" : "password"}
-                        placeholder="••••••••"
-                        required
-                        value={formData.confirmPassword}
-                        onChange={handleChange}
-                      />
-                    </div>
-                  </div>
-                  <Button
-                    className="w-full"
-                    onClick={handleSignUp}
-                    disabled={isLoading}
-                  >
-                    {isLoading ? "Creating Account..." : "Create Account"}
-                  </Button>
-                </>
-              )}
-            </TabsContent>
-
-            <TabsContent value="signin" className="space-y-4 py-4">
-              <div className="space-y-4">
-                <div className="flex justify-center space-x-4">
-                  <Button
-                    type="button"
-                    variant={authMode === "email" ? "default" : "outline"}
-                    onClick={() => setAuthMode("email")}
-                    className="flex-1"
-                  >
-                    <Mail className="mr-2 h-4 w-4" />
-                    Email
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={authMode === "phone" ? "default" : "outline"}
-                    onClick={() => setAuthMode("phone")}
-                    className="flex-1"
-                  >
-                    <Phone className="mr-2 h-4 w-4" />
-                    Phone
-                  </Button>
-                </div>
-
-                {authMode === "email" ? (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="signin-email">Email</Label>
-                      <Input
-                        id="signin-email"
-                        name="email"
-                        type="email"
-                        placeholder="you@example.com"
-                        required
-                        value={formData.email}
-                        onChange={handleChange}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="signin-password">Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="signin-password"
-                          name="password"
-                          type={showPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          required
-                          value={formData.password}
-                          onChange={handleChange}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute right-0 top-0 h-full px-3"
-                          onClick={() => setShowPassword(!showPassword)}
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
                     <Button
                       className="w-full"
-                      onClick={handleSignIn}
+                      onClick={handleVerifyOTP}
+                      disabled={isLoading || otp.length !== 6}
+                    >
+                      {isLoading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Verifying...
+                        </>
+                      ) : (
+                        "Verify & Sign In"
+                      )}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={handlePhoneSendOTP}
                       disabled={isLoading}
                     >
-                      {isLoading ? "Signing in..." : "Sign In"}
+                      {isLoading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Sending...
+                        </>
+                      ) : (
+                        "Send OTP"
+                      )}
                     </Button>
-                  </>
-                ) : (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="signin-phone">Phone Number</Label>
-                      <Input
-                        id="signin-phone"
-                        name="phone"
-                        type="tel"
-                        placeholder="07XXXXXXXX"
-                        required
-                        value={formData.phone}
-                        onChange={handleChange}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Format: 07XXXXXXXX or 250XXXXXXXXX
-                      </p>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="otp">Verification Code</Label>
-                      <InputOTP
-                        maxLength={6}
-                        value={formData.otp}
-                        onChange={handleOTPChange}
-                      >
-                        <InputOTPGroup>
-                          <InputOTPSlot index={0} />
-                          <InputOTPSlot index={1} />
-                          <InputOTPSlot index={2} />
-                          <InputOTPSlot index={3} />
-                          <InputOTPSlot index={4} />
-                          <InputOTPSlot index={5} />
-                        </InputOTPGroup>
-                      </InputOTP>
-                    </div>
-                    <div className="space-y-2">
-                      <Button
-                        className="w-full"
-                        onClick={handleSignIn}
-                        disabled={isLoading || formData.otp.length !== 6}
-                      >
-                        {isLoading ? "Verifying..." : "Verify & Sign In"}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        onClick={handleSignUp}
-                        disabled={isLoading}
-                      >
-                        {isLoading ? "Sending..." : "Send OTP"}
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </div>
+                  </div>
+                </div>
+              )}
 
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
