@@ -72,7 +72,7 @@ const Footer = () => {
             <address className="not-italic">
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Phone className="h-4 w-4" />
-                <span>+250 788 123 456</span>
+                <span>+250 780 110 407</span>
               </div>
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Mail className="h-4 w-4" />
