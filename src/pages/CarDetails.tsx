@@ -25,13 +25,9 @@ import {
   Users,
   MessageCircle,
   Shield,
-  CreditCard,
   Wallet,
-  BanknoteIcon
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
 import InPersonPaymentModal from "@/components/payments/InPersonPaymentModal";
 import AgreementPopup from "@/components/modals/AgreementPopup";
 import { toast } from "@/hooks/use-toast";
@@ -92,7 +88,6 @@ const CarDetails = () => {
     from: new Date(),
     to: new Date(new Date().setDate(new Date().getDate() + 3))
   });
-  const [paymentMethod, setPaymentMethod] = useState("online");
   const [showInPersonPaymentModal, setShowInPersonPaymentModal] = useState(false);
   const [showAgreementPopup, setShowAgreementPopup] = useState(false);
   
@@ -117,7 +112,7 @@ const CarDetails = () => {
   const totalDays = calculateDays();
   const basePrice = carData.price * totalDays;
   const serviceFee = basePrice * 0.1; // 10% service fee (would be set by admin)
-  const inPersonPaymentFee = paymentMethod === "inPerson" ? 5000 : 0; // Additional fee for in-person payments
+  const inPersonPaymentFee = 5000; // Fee for in-person payments
   const totalPrice = basePrice + serviceFee + inPersonPaymentFee;
 
   const handleBookNow = () => {
@@ -126,28 +121,7 @@ const CarDetails = () => {
   
   const handleAgreementClosed = () => {
     setShowAgreementPopup(false);
-    
-    if (paymentMethod === "inPerson") {
-      setShowInPersonPaymentModal(true);
-    } else if (paymentMethod === "card") {
-      toast({
-        title: "Card payment",
-        description: "Processing your card payment...",
-      });
-      
-      // Simulate card payment processing
-      setTimeout(() => {
-        toast({
-          title: "Payment successful",
-          description: "Your card payment has been processed successfully!",
-        });
-      }, 2000);
-    } else {
-      toast({
-        title: "Online payment",
-        description: "You would be redirected to an online payment gateway here.",
-      });
-    }
+    setShowInPersonPaymentModal(true);
   };
 
   return (
@@ -387,48 +361,13 @@ const CarDetails = () => {
                     <span>RWF {serviceFee.toLocaleString()}</span>
                   </div>
                   
-                  <div className="pt-4">
-                    <p className="text-sm font-medium mb-2">Payment Method</p>
-                    <RadioGroup 
-                      value={paymentMethod} 
-                      onValueChange={setPaymentMethod}
-                      className="gap-2"
-                    >
-                      <div className="flex items-center space-x-2 border p-3 rounded-md">
-                        <RadioGroupItem value="online" id="online" />
-                        <Label htmlFor="online" className="flex items-center gap-2 cursor-pointer">
-                          <BanknoteIcon className="h-4 w-4 text-muted-foreground" />
-                          <span>Mobile Money</span>
-                        </Label>
-                      </div>
-                      
-                      <div className="flex items-center space-x-2 border p-3 rounded-md">
-                        <RadioGroupItem value="card" id="card" />
-                        <Label htmlFor="card" className="flex items-center gap-2 cursor-pointer">
-                          <CreditCard className="h-4 w-4 text-muted-foreground" />
-                          <span>Credit/Debit Card</span>
-                        </Label>
-                      </div>
-                      
-                      <div className="flex items-center space-x-2 border p-3 rounded-md">
-                        <RadioGroupItem value="inPerson" id="inPerson" />
-                        <Label htmlFor="inPerson" className="flex items-center gap-2 cursor-pointer">
-                          <Wallet className="h-4 w-4 text-muted-foreground" />
-                          <span>Cash in Person</span>
-                        </Label>
-                      </div>
-                    </RadioGroup>
-                  </div>
-                  
-                  {paymentMethod === "inPerson" && (
-                    <div className="flex justify-between">
-                      <div className="flex items-center gap-1">
-                        <span>In-person payment fee</span>
-                        <Info className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <span>RWF {inPersonPaymentFee.toLocaleString()}</span>
+                  <div className="flex justify-between">
+                    <div className="flex items-center gap-1">
+                      <span>In-person payment fee</span>
+                      <Info className="h-4 w-4 text-muted-foreground" />
                     </div>
-                  )}
+                    <span>RWF {inPersonPaymentFee.toLocaleString()}</span>
+                  </div>
                   
                   <Separator />
                   <div className="flex justify-between font-semibold">
@@ -438,19 +377,12 @@ const CarDetails = () => {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col gap-4">
-                <Button onClick={handleBookNow} className="w-full">
-                  {paymentMethod === "inPerson" 
-                    ? "Book & Pay in Person" 
-                    : paymentMethod === "card" 
-                      ? "Book & Pay with Card" 
-                      : "Book & Pay with Mobile Money"}
+                <Button onClick={handleBookNow} className="w-full flex items-center gap-2">
+                  <Wallet className="h-4 w-4" />
+                  Book & Pay in Person
                 </Button>
                 <div className="text-center text-sm text-muted-foreground">
-                  {paymentMethod === "online" 
-                    ? "You'll be directed to mobile money payment" 
-                    : paymentMethod === "card" 
-                      ? "Your card will be charged securely" 
-                      : "Cash payment at pickup"}
+                  Cash payment at pickup
                 </div>
                 <Button variant="outline" className="w-full flex items-center gap-2">
                   <MessageCircle className="h-4 w-4" />

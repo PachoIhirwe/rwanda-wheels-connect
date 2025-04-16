@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { CheckCircle, Calendar, CreditCard, Wallet, Info } from "lucide-react";
+import { CheckCircle, Calendar, Wallet, Info } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 interface InPersonPaymentModalProps {

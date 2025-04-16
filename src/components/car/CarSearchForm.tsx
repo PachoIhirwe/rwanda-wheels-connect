@@ -41,13 +41,8 @@ const CarSearchForm = ({ className, variant = "default" }: CarSearchFormProps) =
     if (date?.from) searchParams.set('from', format(date.from, 'yyyy-MM-dd'));
     if (date?.to) searchParams.set('to', format(date.to, 'yyyy-MM-dd'));
     
-    navigate(`/`);
-    
-    // Show a temporary toast since the search page isn't fully implemented yet
-    toast({
-      title: "Search results",
-      description: `Showing cars in ${location} from ${format(date?.from || new Date(), 'MMM dd')} to ${format(date?.to || new Date(), 'MMM dd')}`,
-    });
+    // Navigate to search page with params
+    navigate(`/search?${searchParams.toString()}`);
   };
   
   return (
@@ -66,7 +61,7 @@ const CarSearchForm = ({ className, variant = "default" }: CarSearchFormProps) =
             <SelectTrigger className="text-foreground">
               <SelectValue placeholder="Select location" className="text-foreground" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="bg-background">
               <SelectItem value="kigali" className="text-foreground">Kigali</SelectItem>
               <SelectItem value="butare" className="text-foreground">Butare</SelectItem>
               <SelectItem value="gisenyi" className="text-foreground">Gisenyi</SelectItem>
@@ -101,7 +96,7 @@ const CarSearchForm = ({ className, variant = "default" }: CarSearchFormProps) =
                 )}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
+            <PopoverContent className="w-auto p-0 bg-background" align="start">
               <Calendar
                 initialFocus
                 mode="range"
@@ -110,7 +105,7 @@ const CarSearchForm = ({ className, variant = "default" }: CarSearchFormProps) =
                 onSelect={setDate}
                 numberOfMonths={2}
                 disabled={(date) => date < new Date()}
-                className="pointer-events-auto"
+                className="pointer-events-auto text-foreground"
               />
             </PopoverContent>
           </Popover>
