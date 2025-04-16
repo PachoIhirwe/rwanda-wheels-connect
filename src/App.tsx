@@ -34,11 +34,17 @@ function App() {
           await supabase.auth.signUp({
             email: 'info@rwandawheels.com',
             password: '12345678',
+            options: {
+              data: {
+                is_admin: true
+              }
+            }
           });
           console.log("Admin user created successfully");
         } else if (data) {
           // Admin exists, sign out
           await supabase.auth.signOut();
+          console.log("Admin exists, signed out");
         }
       } catch (error) {
         console.error("Error ensuring admin exists:", error);

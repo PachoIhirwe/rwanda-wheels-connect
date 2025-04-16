@@ -37,13 +37,15 @@ serve(async (req) => {
 
     // Check if the user is the specific admin email
     const isAdmin = user.email === 'info@rwandawheels.com';
+    console.log(`User ${user.email} is admin: ${isAdmin}`);
     
     // Return the result
     return new Response(JSON.stringify({ isAdmin }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    console.error("Error in is-admin function:", error.message);
+    return new Response(JSON.stringify({ error: error.message, isAdmin: false }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })

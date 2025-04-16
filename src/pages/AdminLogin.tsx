@@ -12,7 +12,7 @@ import PasswordResetDialog from "@/components/admin/PasswordResetDialog";
 import { Car, Loader2 } from "lucide-react";
 
 const AdminLogin = () => {
-  const [email, setEmail] = useState("info@rwandawheels.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showResetDialog, setShowResetDialog] = useState(false);
@@ -24,6 +24,11 @@ const AdminLogin = () => {
     setIsLoading(true);
     
     try {
+      // Check if the email is the admin email
+      if (email !== 'info@rwandawheels.com') {
+        throw new Error("Invalid admin credentials");
+      }
+      
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -101,8 +106,6 @@ const AdminLogin = () => {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 placeholder="admin@example.com"
-                disabled
-                className="bg-muted/50"
               />
             </div>
             <div className="space-y-2">
