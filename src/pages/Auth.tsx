@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, EyeOff, Mail, Phone, Lock, Loader2, Car, UserRound } from "lucide-react";
+import { Eye, EyeOff, Mail, Phone, Loader2, Car, UserRound } from "lucide-react";
 import Layout from "@/components/layout/Layout";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useAuth } from "@/providers/AuthProvider";
@@ -43,6 +43,8 @@ const signUpSchema = z.object({
   path: ["confirmPassword"]
 });
 
+type SignUpFormData = z.infer<typeof signUpSchema>;
+
 const Auth = () => {
   const [authTab, setAuthTab] = useState<"signin" | "signup">("signin");
   const [isLoading, setIsLoading] = useState(false);
@@ -63,7 +65,7 @@ const Auth = () => {
     }
   });
 
-  const signUpForm = useForm({
+  const signUpForm = useForm<SignUpFormData>({
     resolver: zodResolver(signUpSchema),
     defaultValues: {
       email: "",
@@ -136,7 +138,7 @@ const Auth = () => {
     return rwandaPhoneRegex.test(phone);
   };
 
-  const handleSignUp = async (data: z.infer<typeof signUpSchema>) => {
+  const handleSignUp = async (data: SignUpFormData) => {
     setIsLoading(true);
     try {
       const formattedPhone = formatRwandaPhoneNumber(data.phone);
@@ -375,6 +377,7 @@ const Auth = () => {
                           <RadioGroup
                             onValueChange={field.onChange}
                             defaultValue={field.value}
+                            value={field.value}
                             className="flex flex-col space-y-1"
                           >
                             <FormItem className="flex items-center space-x-3 space-y-0">
