@@ -35,9 +35,12 @@ serve(async (req) => {
       throw new Error('Not authenticated')
     }
 
-    // Check if the user is the specific admin email
-    const isAdmin = user.email === 'info@rwandawheels.com';
-    console.log(`User ${user.email} is admin: ${isAdmin}`);
+    // Check if the user is the specific admin email OR has the is_admin flag in metadata
+    const isAdminEmail = user.email === 'info@rwandawheels.com';
+    const isAdminFlag = user.user_metadata?.is_admin === true;
+    const isAdmin = isAdminEmail || isAdminFlag;
+    
+    console.log(`User ${user.email} is admin: ${isAdmin} (email match: ${isAdminEmail}, flag: ${isAdminFlag})`);
     
     // Return the result
     return new Response(JSON.stringify({ isAdmin }), {

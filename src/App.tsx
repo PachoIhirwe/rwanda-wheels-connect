@@ -19,32 +19,60 @@ import { AgreementProvider } from "@/providers/AgreementProvider";
 import { supabase } from "@/integrations/supabase/client";
 
 function App() {
-  // Ensure admin user exists on app start
+  // Ensure admin user exists on app start - but using API directly to avoid auth state changes
   useEffect(() => {
     const ensureAdminExists = async () => {
       try {
-        // Check if admin exists
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: 'info@rwandawheels.com',
-          password: '12345678',
-        });
+        // Check if admin exists using a direct query instead of signing in
+        const { data: existingUsers, error: queryError } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('email', 'info@rwandawheels.com')
+          .limit(1);
         
-        // Admin doesn't exist, create it
-        if (error && error.message.includes('Invalid login credentials')) {
-          await supabase.auth.signUp({
+        if (queryError) {
+          console.error("Error checking for admin user:", queryError);
+          return;
+        }
+        
+        // Admin doesn't exist, create it without signing in
+        if (!existingUsers || existingUsers.length === 0) {
+          const { data, error } = await supabase.auth.admin.createUser({
             email: 'info@rwandawheels.com',
             password: '12345678',
-            options: {
-              data: {
-                is_admin: true
-              }
-            }
+            user_metadata: {
+              is_admin: true
+            },
+            email_confirm: true
           });
-          console.log("Admin user created successfully");
-        } else if (data) {
-          // Admin exists, sign out
-          await supabase.auth.signOut();
-          console.log("Admin exists, signed out");
+          
+          if (error) {
+            // If admin creation fails with admin API, try regular signup
+            // This will happen in development environments
+            if (error.message.includes('not authorized')) {
+              const { error: signupError } = await supabase.auth.signUp({
+                email: 'info@rwandawheels.com',
+                password: '12345678',
+                options: {
+                  data: {
+                    is_admin: true
+                  }
+                }
+              });
+              
+              if (signupError) {
+                console.error("Error creating admin user:", signupError);
+              } else {
+                console.log("Admin user created successfully via signup");
+              }
+            } else {
+              console.error("Error creating admin user:", error);
+            }
+          } else {
+            console.log("Admin user created successfully via admin API");
+          }
+        } else {
+          console.log("Admin user already exists");
         }
       } catch (error) {
         console.error("Error ensuring admin exists:", error);
