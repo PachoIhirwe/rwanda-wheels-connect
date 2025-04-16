@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, EyeOff, Mail, Phone, Lock, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Mail, Phone, Lock, Loader2, Car, UserRound } from "lucide-react";
 import Layout from "@/components/layout/Layout";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useAuth } from "@/providers/AuthProvider";
@@ -18,10 +18,12 @@ import {
   FormField,
   FormItem,
   FormLabel,
-  FormMessage
+  FormMessage,
+  FormDescription
 } from "@/components/ui/form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import * as z from "zod";
 
 const signInSchema = z.object({
@@ -33,7 +35,10 @@ const signUpSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   phone: z.string().min(9, "Please enter a valid phone number"),
   password: z.string().min(6, "Password must be at least 6 characters"),
-  confirmPassword: z.string().min(6, "Password must be at least 6 characters")
+  confirmPassword: z.string().min(6, "Password must be at least 6 characters"),
+  userType: z.enum(["renter", "owner"], {
+    required_error: "Please select a user type",
+  })
 }).refine(data => data.password === data.confirmPassword, {
   message: "Passwords do not match",
   path: ["confirmPassword"]
@@ -65,7 +70,8 @@ const Auth = () => {
       email: "",
       phone: "",
       password: "",
-      confirmPassword: ""
+      confirmPassword: "",
+      userType: "renter"
     }
   });
 
@@ -154,7 +160,8 @@ const Auth = () => {
         password: data.password,
         options: {
           data: {
-            phone: formattedPhone
+            phone: formattedPhone,
+            user_type: data.userType // Store user type in metadata
           }
         }
       });
@@ -162,6 +169,17 @@ const Auth = () => {
       if (error) throw error;
 
       console.log("Sign up successful:", authData);
+      
+      // Also store the user type in the profiles table
+      if (authData?.user) {
+        await supabase
+          .from('profiles')
+          .update({ 
+            user_type: data.userType 
+          })
+          .eq('id', authData.user.id);
+      }
+
       toast({
         title: "Account created successfully!",
         description: "Please check your email for verification link.",
@@ -346,6 +364,46 @@ const Auth = () => {
                         <p className="text-xs text-muted-foreground">
                           Format: 07XXXXXXXX or 250XXXXXXXXX
                         </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={signUpForm.control}
+                    name="userType"
+                    render={({ field }) => (
+                      <FormItem className="space-y-3">
+                        <FormLabel>I want to:</FormLabel>
+                        <FormControl>
+                          <RadioGroup
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                            className="flex flex-col space-y-1"
+                          >
+                            <FormItem className="flex items-center space-x-3 space-y-0">
+                              <FormControl>
+                                <RadioGroupItem value="renter" />
+                              </FormControl>
+                              <FormLabel className="flex items-center space-x-2 font-normal">
+                                <UserRound className="h-4 w-4" />
+                                <span>Rent cars</span>
+                              </FormLabel>
+                            </FormItem>
+                            <FormItem className="flex items-center space-x-3 space-y-0">
+                              <FormControl>
+                                <RadioGroupItem value="owner" />
+                              </FormControl>
+                              <FormLabel className="flex items-center space-x-2 font-normal">
+                                <Car className="h-4 w-4" />
+                                <span>List my car for rent</span>
+                              </FormLabel>
+                            </FormItem>
+                          </RadioGroup>
+                        </FormControl>
+                        <FormDescription>
+                          You can change this later in your profile settings.
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

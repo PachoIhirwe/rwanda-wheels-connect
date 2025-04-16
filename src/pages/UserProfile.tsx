@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/providers/AuthProvider';
@@ -7,13 +8,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, User, FileCheck } from 'lucide-react';
+import IdentityVerification from '@/components/id-verification/IdentityVerification';
 
 interface ProfileData {
   first_name: string | null;
   last_name: string | null;
   phone: string | null;
+  user_type: string | null;
+  id_verified: string | null;
+  license_verified: string | null;
 }
 
 const UserProfile = () => {
@@ -22,10 +28,14 @@ const UserProfile = () => {
     first_name: '',
     last_name: '',
     phone: '',
+    user_type: 'renter',
+    id_verified: null,
+    license_verified: null
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("personal");
 
   const formatRwandaPhoneNumber = (phone: string): string => {
     let cleaned = phone.replace(/\D/g, "");
@@ -53,7 +63,7 @@ const UserProfile = () => {
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('first_name, last_name, phone')
+          .select('first_name, last_name, phone, user_type, id_verified, license_verified')
           .eq('id', user.id)
           .maybeSingle();
 
@@ -64,6 +74,9 @@ const UserProfile = () => {
             first_name: data.first_name,
             last_name: data.last_name,
             phone: data.phone,
+            user_type: data.user_type || 'renter',
+            id_verified: data.id_verified,
+            license_verified: data.license_verified
           });
         }
       } catch (error: any) {
@@ -135,6 +148,41 @@ const UserProfile = () => {
     }
   };
 
+  const handleUserTypeChange = async (type: string) => {
+    if (!user) return;
+    
+    setIsSaving(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          user_type: type
+        })
+        .eq('id', user.id);
+
+      if (error) throw error;
+      
+      setProfile(prev => ({
+        ...prev,
+        user_type: type
+      }));
+
+      toast({
+        title: 'Profile updated',
+        description: `You are now registered as a car ${type}.`,
+      });
+    } catch (error: any) {
+      console.error('Error updating user type:', error.message);
+      toast({
+        title: 'Error updating profile',
+        description: error.message,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   if (!authLoading && !user) {
     return <Navigate to="/auth" />;
   }
@@ -149,81 +197,143 @@ const UserProfile = () => {
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>Personal Information</CardTitle>
-              <CardDescription>
-                Update your personal information here. Your information is private and will not be shared with others.
-              </CardDescription>
-            </CardHeader>
-            <form onSubmit={handleSubmit}>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="first_name">First Name</Label>
-                    <Input
-                      id="first_name"
-                      name="first_name"
-                      value={profile.first_name || ''}
-                      onChange={handleChange}
-                      placeholder="Your first name"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="last_name">Last Name</Label>
-                    <Input
-                      id="last_name"
-                      name="last_name"
-                      value={profile.last_name || ''}
-                      onChange={handleChange}
-                      placeholder="Your last name"
-                    />
-                  </div>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    value={user?.email || ''}
-                    disabled
-                    className="bg-muted"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Your email address cannot be changed.
-                  </p>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number *</Label>
-                  <Input
-                    id="phone"
-                    name="phone"
-                    value={profile.phone || ''}
-                    onChange={handleChange}
-                    placeholder="250XXXXXXXXX"
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Format: 07XXXXXXXX or 250XXXXXXXXX (Rwanda)
-                  </p>
-                </div>
-              </CardContent>
+          <>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-8">
+              <TabsList className="grid grid-cols-2">
+                <TabsTrigger value="personal">
+                  <User className="mr-2 h-4 w-4" />
+                  Personal Information
+                </TabsTrigger>
+                <TabsTrigger value="verification">
+                  <FileCheck className="mr-2 h-4 w-4" />
+                  Identity Verification
+                </TabsTrigger>
+              </TabsList>
               
-              <CardFooter>
-                <Button type="submit" disabled={isSaving}>
-                  {isSaving ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    'Save Changes'
-                  )}
-                </Button>
-              </CardFooter>
-            </form>
-          </Card>
+              <TabsContent value="personal" className="mt-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Personal Information</CardTitle>
+                    <CardDescription>
+                      Update your personal information here. Your information is private and will not be shared with others.
+                    </CardDescription>
+                  </CardHeader>
+                  <form onSubmit={handleSubmit}>
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="first_name">First Name</Label>
+                          <Input
+                            id="first_name"
+                            name="first_name"
+                            value={profile.first_name || ''}
+                            onChange={handleChange}
+                            placeholder="Your first name"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="last_name">Last Name</Label>
+                          <Input
+                            id="last_name"
+                            name="last_name"
+                            value={profile.last_name || ''}
+                            onChange={handleChange}
+                            placeholder="Your last name"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input
+                          id="email"
+                          value={user?.email || ''}
+                          disabled
+                          className="bg-muted"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Your email address cannot be changed.
+                        </p>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="phone">Phone Number *</Label>
+                        <Input
+                          id="phone"
+                          name="phone"
+                          value={profile.phone || ''}
+                          onChange={handleChange}
+                          placeholder="250XXXXXXXXX"
+                          required
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Format: 07XXXXXXXX or 250XXXXXXXXX (Rwanda)
+                        </p>
+                      </div>
+                      
+                      <div className="space-y-2 pt-4">
+                        <Label>User Type</Label>
+                        <div className="grid grid-cols-2 gap-4 pt-2">
+                          <Button
+                            type="button"
+                            variant={profile.user_type === 'renter' ? 'default' : 'outline'}
+                            className="h-auto py-3 justify-start"
+                            onClick={() => handleUserTypeChange('renter')}
+                            disabled={isSaving}
+                          >
+                            <div className="flex flex-col items-start text-left">
+                              <span className="text-sm font-medium">Car Renter</span>
+                              <span className="text-xs text-muted-foreground">I want to rent cars</span>
+                            </div>
+                          </Button>
+                          
+                          <Button
+                            type="button"
+                            variant={profile.user_type === 'owner' ? 'default' : 'outline'}
+                            className="h-auto py-3 justify-start"
+                            onClick={() => handleUserTypeChange('owner')}
+                            disabled={isSaving}
+                          >
+                            <div className="flex flex-col items-start text-left">
+                              <span className="text-sm font-medium">Car Owner</span>
+                              <span className="text-xs text-muted-foreground">I want to list my car</span>
+                            </div>
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                    
+                    <CardFooter>
+                      <Button type="submit" disabled={isSaving}>
+                        {isSaving ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          'Save Changes'
+                        )}
+                      </Button>
+                    </CardFooter>
+                  </form>
+                </Card>
+              </TabsContent>
+              
+              <TabsContent value="verification" className="mt-6 space-y-6">
+                {profile.user_type === 'renter' && (
+                  <IdentityVerification 
+                    userType="renter"
+                  />
+                )}
+                
+                {profile.user_type === 'owner' && (
+                  <IdentityVerification 
+                    userType="owner"
+                  />
+                )}
+              </TabsContent>
+            </Tabs>
+          </>
         )}
       </div>
     </Layout>

@@ -1,5 +1,5 @@
 
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Index from "@/pages/Index";
 import NotFound from "@/pages/NotFound";
 import Auth from "@/pages/Auth";
@@ -26,12 +26,17 @@ function App() {
             <Route path="/car/:id" element={<CarDetails />} />
             <Route path="/search" element={<Search />} />
             <Route path="/list-your-car" element={<ListYourCar />} />
-            <Route path="/user/dashboard" element={<UserDashboard />} />
-            <Route path="/user/profile" element={<UserProfile />} />
+            <Route path="/user">
+              <Route path="dashboard" element={<UserDashboard />} />
+              <Route path="profile" element={<UserProfile />} />
+              <Route index element={<Navigate to="/user/dashboard" replace />} />
+            </Route>
             <Route path="/how-it-works" element={<HowItWorks />} />
             <Route path="/ai-assistant" element={<AiAssistant />} />
-            <Route path="/admin" element={<AdminDashboard />} />
-            <Route path="/admin/:tab" element={<AdminDashboard />} />
+            <Route path="/admin">
+              <Route index element={<AdminDashboard />} />
+              <Route path=":tab" element={<AdminDashboard />} />
+            </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
           <Toaster />

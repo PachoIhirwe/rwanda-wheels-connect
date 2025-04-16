@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { useAuth } from "@/providers/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -23,8 +23,10 @@ import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
 const AdminDashboard = () => {
   const { user, session } = useAuth();
   const { toast } = useToast();
+  const { tab } = useParams<{ tab?: string }>();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const activeTab = tab || "listings";
 
   useEffect(() => {
     const checkAdminRole = async () => {
@@ -112,11 +114,12 @@ const AdminDashboard = () => {
       <AdminStats />
       
       {/* Tabs content */}
-      <Tabs defaultValue="listings" className="mb-8">
+      <Tabs defaultValue={activeTab} value={activeTab} className="mb-8">
         <TabsList className="mb-4">
           <TabsTrigger value="listings">Recent Listings</TabsTrigger>
           <TabsTrigger value="bookings">Recent Bookings</TabsTrigger>
           <TabsTrigger value="settings">Fee Settings</TabsTrigger>
+          <TabsTrigger value="verification">User Verification</TabsTrigger>
         </TabsList>
         
         {/* Listings Tab */}
@@ -132,6 +135,17 @@ const AdminDashboard = () => {
         {/* Fee Settings Tab */}
         <TabsContent value="settings">
           <FeeSettingsTab />
+        </TabsContent>
+        
+        {/* User Verification Tab */}
+        <TabsContent value="verification">
+          <div className="bg-white p-6 rounded-lg shadow-sm border">
+            <h3 className="text-lg font-medium mb-4">User Verification Pending</h3>
+            <p className="text-muted-foreground mb-4">
+              This tab will show users waiting for ID and license verification. 
+              Implementation will be completed in the next phase.
+            </p>
+          </div>
         </TabsContent>
       </Tabs>
     </AdminLayout>

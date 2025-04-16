@@ -12,8 +12,16 @@ export interface AgreementPopupOptions {
 export function useAgreementPopup() {
   const [isAgreementPopupOpen, setIsAgreementPopupOpen] = useState(false);
   const [currentOptions, setCurrentOptions] = useState<AgreementPopupOptions | null>(null);
+  const [hasShownAgreement, setHasShownAgreement] = useState<Record<string, boolean>>({});
   
   const showAgreementPopup = (options: AgreementPopupOptions) => {
+    // Check if we've already shown this agreement in this session
+    const agreementKey = `${options.userType}-${options.bookingId || 'general'}`;
+    
+    if (hasShownAgreement[agreementKey]) {
+      return; // Don't show again if already shown in this session
+    }
+    
     setCurrentOptions(options);
     setIsAgreementPopupOpen(true);
   };
@@ -21,12 +29,21 @@ export function useAgreementPopup() {
   const hideAgreementPopup = async () => {
     setIsAgreementPopupOpen(false);
     
-    // If we have a booking ID, record that the user has seen the agreement
-    if (currentOptions?.bookingId) {
-      await recordAgreementShown(
-        currentOptions.bookingId,
-        currentOptions.userType
-      );
+    // Mark this agreement as shown for this session
+    if (currentOptions) {
+      const agreementKey = `${currentOptions.userType}-${currentOptions.bookingId || 'general'}`;
+      setHasShownAgreement(prev => ({
+        ...prev,
+        [agreementKey]: true
+      }));
+      
+      // If we have a booking ID, record that the user has seen the agreement
+      if (currentOptions.bookingId) {
+        await recordAgreementShown(
+          currentOptions.bookingId,
+          currentOptions.userType
+        );
+      }
     }
   };
   
@@ -47,6 +64,13 @@ export function useAgreementPopup() {
 
   // Helper to show the agreement popup if it hasn't been shown before
   const showAgreementIfNeeded = async (options: AgreementPopupOptions) => {
+    const agreementKey = `${options.userType}-${options.bookingId || 'general'}`;
+    
+    // Check if we've already shown this agreement in this session
+    if (hasShownAgreement[agreementKey]) {
+      return; // Don't show if already shown in this session
+    }
+    
     if (options.skipCheck) {
       showAgreementPopup(options);
       return;
