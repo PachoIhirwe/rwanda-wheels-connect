@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
@@ -70,7 +69,6 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
     },
   ];
   
-  // Check if current path matches the nav item
   const isActive = (path: string) => {
     return location.pathname === path || 
            (path !== '/admin' && location.pathname.startsWith(path));
@@ -78,7 +76,7 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
   
   const handleLogout = async () => {
     await signOut();
-    navigate('/auth');
+    navigate('/admin-login');
   };
   
   const handlePasswordResetComplete = () => {
@@ -87,14 +85,12 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
   
   return (
     <div className="flex min-h-screen overflow-hidden bg-muted/20">
-      {/* Password Reset Dialog */}
       <PasswordResetDialog 
         isOpen={showPasswordReset} 
         onOpenChange={setShowPasswordReset}
         onComplete={handlePasswordResetComplete}
       />
       
-      {/* Mobile sidebar toggle */}
       {isMobile && (
         <Button 
           variant="outline" 
@@ -106,7 +102,6 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
         </Button>
       )}
       
-      {/* Sidebar */}
       <aside className={cn(
         "fixed inset-y-0 left-0 z-40 w-64 transform bg-background border-r transition-transform duration-200 ease-in-out",
         isMobile && !sidebarOpen ? "-translate-x-full" : "translate-x-0"
@@ -151,7 +146,6 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
         </div>
       </aside>
       
-      {/* Main content */}
       <div className={cn(
         "flex-1 transition-margin duration-200 ease-in-out",
         !isMobile && "ml-64"

@@ -1,6 +1,5 @@
 
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 
 // Check if this is the first admin login
 export const checkFirstAdminLogin = async (email: string) => {
@@ -34,8 +33,6 @@ export const markAdminFirstLoginComplete = () => {
 
 // Reset admin password
 export const resetAdminPassword = async (newPassword: string) => {
-  const { toast } = useToast();
-  
   try {
     const { error } = await supabase.auth.updateUser({
       password: newPassword,
@@ -47,11 +44,6 @@ export const resetAdminPassword = async (newPassword: string) => {
     return true;
   } catch (error) {
     console.error("Error resetting admin password:", error);
-    toast({
-      title: "Error",
-      description: "Failed to reset admin password. Please try again.",
-      variant: "destructive"
-    });
     return false;
   }
 };

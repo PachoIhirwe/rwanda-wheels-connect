@@ -19,6 +19,7 @@ import AdminStats from "@/components/admin/AdminStats";
 import CarListingsTab from "@/components/admin/CarListingsTab";
 import BookingsTab from "@/components/admin/BookingsTab";
 import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
+import DatabaseCleanupButton from "@/components/admin/DatabaseCleanupButton";
 
 const AdminDashboard = () => {
   const { user, session } = useAuth();
@@ -75,9 +76,9 @@ const AdminDashboard = () => {
     checkAdminRole();
   }, [user, session, toast]);
 
-  // Redirect to auth page if not logged in
+  // Redirect to admin login page if not logged in
   if (!session) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/admin-login" replace />;
   }
 
   // Show loading state while checking admin status
@@ -92,18 +93,21 @@ const AdminDashboard = () => {
     );
   }
 
-  // Redirect to dashboard if not an admin
+  // Redirect to admin login if not an admin
   if (isAdmin === false) {
-    return <Navigate to="/user/dashboard" replace />;
+    return <Navigate to="/admin-login" replace />;
   }
 
   return (
     <AdminLayout>
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Admin Dashboard</h1>
-        <p className="text-muted-foreground">
-          Welcome back. Here's an overview of the platform.
-        </p>
+      <div className="mb-8 flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold mb-2">Admin Dashboard</h1>
+          <p className="text-muted-foreground">
+            Welcome back. Here's an overview of the platform.
+          </p>
+        </div>
+        <DatabaseCleanupButton />
       </div>
       
       {/* Alert for agreement policies */}

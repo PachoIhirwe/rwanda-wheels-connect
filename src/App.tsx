@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Index from "@/pages/Index";
 import NotFound from "@/pages/NotFound";
 import Auth from "@/pages/Auth";
+import AdminLogin from "@/pages/AdminLogin";
 import CarDetails from "@/pages/CarDetails";
 import Search from "@/pages/Search";
 import ListYourCar from "@/pages/ListYourCar";
@@ -54,6 +55,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/car/:id" element={<CarDetails />} />
             <Route path="/search" element={<Search />} />
             <Route path="/list-your-car" element={<ListYourCar />} />
