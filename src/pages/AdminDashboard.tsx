@@ -1,4 +1,5 @@
-import React, { useEffect } from "react";
+
+import React, { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/providers/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,32 +23,70 @@ import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
 const AdminDashboard = () => {
   const { user, session } = useAuth();
   const { toast } = useToast();
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const checkAdminRole = async () => {
       if (user) {
-        const { data, error } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', user.id)
-          .eq('role', 'admin')
-          .single();
-
-        if (error || !data) {
-          toast({
-            title: "Access Denied",
-            description: "You do not have admin privileges",
-            variant: "destructive"
-          });
+        try {
+          // Call the Supabase function to check if the user is an admin
+          const { data, error } = await supabase.rpc('is_admin');
+          
+          if (error) {
+            console.error("Error checking admin role:", error);
+            setIsAdmin(false);
+            toast({
+              title: "Access Denied",
+              description: "Error checking admin privileges",
+              variant: "destructive"
+            });
+          } else {
+            setIsAdmin(!!data);
+            
+            if (!data) {
+              toast({
+                title: "Access Denied",
+                description: "You do not have admin privileges",
+                variant: "destructive"
+              });
+            }
+          }
+        } catch (error) {
+          console.error("Exception checking admin role:", error);
+          setIsAdmin(false);
+        } finally {
+          setIsLoading(false);
         }
+      } else {
+        setIsAdmin(false);
+        setIsLoading(false);
       }
     };
 
     checkAdminRole();
-  }, [user]);
+  }, [user, toast]);
 
+  // Redirect to auth page if not logged in
   if (!session) {
     return <Navigate to="/auth" replace />;
+  }
+
+  // Show loading state while checking admin status
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Verifying admin access...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Redirect to dashboard if not an admin
+  if (isAdmin === false) {
+    return <Navigate to="/user/dashboard" replace />;
   }
 
   return (
