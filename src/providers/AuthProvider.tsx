@@ -68,12 +68,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setUser(null);
           }
 
+          // Only show toast for explicit sign in/out actions, not on page refresh
           if (event === 'SIGNED_IN') {
             toast({
               title: 'Signed in successfully',
               description: `Welcome${newSession?.user?.email ? ` ${newSession.user.email}` : ''}!`,
             });
-          } else if (event === 'SIGNED_OUT') {
+          } else if (event === 'SIGNED_OUT' && document.referrer) {
+            // Only show sign out toast if there was a referrer (meaning user explicitly signed out)
             toast({
               title: 'Signed out',
               description: 'You have been signed out successfully.',

@@ -23,56 +23,39 @@ function App() {
   useEffect(() => {
     const ensureAdminExists = async () => {
       try {
-        // Check if admin exists using a direct query instead of signing in
-        const { data: existingUsers, error: queryError } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('email', 'info@rwandawheels.com')
-          .limit(1);
+        // Use the admin API to create the user if it doesn't exist
+        const { data, error } = await supabase.auth.admin.createUser({
+          email: 'info@rwandawheels.com',
+          password: '12345678',
+          user_metadata: {
+            is_admin: true
+          },
+          email_confirm: true
+        });
         
-        if (queryError) {
-          console.error("Error checking for admin user:", queryError);
-          return;
-        }
-        
-        // Admin doesn't exist, create it without signing in
-        if (!existingUsers || existingUsers.length === 0) {
-          const { data, error } = await supabase.auth.admin.createUser({
-            email: 'info@rwandawheels.com',
-            password: '12345678',
-            user_metadata: {
-              is_admin: true
-            },
-            email_confirm: true
-          });
-          
-          if (error) {
-            // If admin creation fails with admin API, try regular signup
-            // This will happen in development environments
-            if (error.message.includes('not authorized')) {
-              const { error: signupError } = await supabase.auth.signUp({
-                email: 'info@rwandawheels.com',
-                password: '12345678',
-                options: {
-                  data: {
-                    is_admin: true
-                  }
+        if (error) {
+          // If admin API fails (in development), try regular signup
+          if (error.message.includes('not authorized')) {
+            const { error: signupError } = await supabase.auth.signUp({
+              email: 'info@rwandawheels.com',
+              password: '12345678',
+              options: {
+                data: {
+                  is_admin: true
                 }
-              });
-              
-              if (signupError) {
-                console.error("Error creating admin user:", signupError);
-              } else {
-                console.log("Admin user created successfully via signup");
               }
+            });
+            
+            if (signupError && !signupError.message.includes('already')) {
+              console.error("Error creating admin user:", signupError);
             } else {
-              console.error("Error creating admin user:", error);
+              console.log("Admin user exists or was created successfully via signup");
             }
           } else {
-            console.log("Admin user created successfully via admin API");
+            console.error("Error creating admin user:", error);
           }
         } else {
-          console.log("Admin user already exists");
+          console.log("Admin user created successfully via admin API");
         }
       } catch (error) {
         console.error("Error ensuring admin exists:", error);
