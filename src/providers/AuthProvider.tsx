@@ -78,7 +78,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 title: 'Signed in successfully',
                 description: `Welcome${newSession?.user?.email ? ` ${newSession.user.email}` : ''}!`,
               });
-            } else if (event === 'SIGNED_OUT' && event !== 'INITIAL_SESSION') { // This line has the error
+            } else if (event === 'SIGNED_OUT') {
               toast({
                 title: 'Signed out',
                 description: 'You have been signed out successfully.',
