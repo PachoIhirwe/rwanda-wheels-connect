@@ -21,9 +21,10 @@ interface UserCar {
 
 interface UserCarCardProps {
   car: UserCar;
+  onRefresh?: () => void;
 }
 
-const UserCarCard = ({ car }: UserCarCardProps) => {
+const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
   const { toast } = useToast();
   
   const getStatusBadge = (available: boolean | null) => {
@@ -33,6 +34,25 @@ const UserCarCard = ({ car }: UserCarCardProps) => {
     return available === true ? 
       <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50 absolute top-2 right-2">Active</Badge> : 
       <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50 absolute top-2 right-2">Rejected</Badge>;
+  };
+
+  const handleViewBookings = () => {
+    toast({
+      title: "Feature coming soon",
+      description: "Booking management will be available soon"
+    });
+  };
+
+  const handleEditDetails = () => {
+    toast({
+      title: "Feature coming soon",
+      description: "Car editing will be available soon"
+    });
+    
+    // If refresh function is provided, call it to refresh the parent component
+    if (onRefresh) {
+      onRefresh();
+    }
   };
   
   return (
@@ -71,23 +91,13 @@ const UserCarCard = ({ car }: UserCarCardProps) => {
         <div className="flex justify-between w-full">
           <Button 
             variant="outline"
-            onClick={() => {
-              toast({
-                title: "Feature coming soon",
-                description: "Car editing will be available soon"
-              });
-            }}
+            onClick={handleEditDetails}
           >
             Edit Details
           </Button>
           <Button 
             variant="default"
-            onClick={() => {
-              toast({
-                title: "Feature coming soon",
-                description: "Booking management will be available soon"
-              });
-            }}
+            onClick={handleViewBookings}
           >
             View Bookings
           </Button>

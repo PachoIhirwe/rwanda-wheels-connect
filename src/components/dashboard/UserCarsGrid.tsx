@@ -10,9 +10,10 @@ import { UserCar } from "@/hooks/useUserDashboard";
 interface UserCarsGridProps {
   cars: UserCar[];
   isLoading: boolean;
+  onRefresh?: () => void;
 }
 
-const UserCarsGrid = ({ cars, isLoading }: UserCarsGridProps) => {
+const UserCarsGrid = ({ cars, isLoading, onRefresh }: UserCarsGridProps) => {
   // Determine if we should show the welcome card
   const showWelcome = cars.length === 0 && !isLoading;
   
@@ -38,7 +39,11 @@ const UserCarsGrid = ({ cars, isLoading }: UserCarsGridProps) => {
       
       <div className="grid gap-6 sm:grid-cols-2 mb-10">
         {cars.map(car => (
-          <UserCarCard key={car.id} car={car} />
+          <UserCarCard 
+            key={car.id} 
+            car={car} 
+            onRefresh={onRefresh}
+          />
         ))}
       </div>
     </>

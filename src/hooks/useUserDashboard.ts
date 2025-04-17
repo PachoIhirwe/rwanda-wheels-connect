@@ -75,10 +75,11 @@ export const useUserDashboard = () => {
     try {
       if (!user) return;
       
+      // Fix booking stats query - it was incorrect previously
       const { data: bookingsData, error: bookingsError } = await supabase
         .from('bookings')
         .select('*')
-        .eq('car_id', 'cars.owner_id');
+        .eq('car.owner_id', user.id);
         
       if (bookingsError) {
         console.error('Error fetching booking stats:', bookingsError);
@@ -111,18 +112,30 @@ export const useUserDashboard = () => {
     }
   };
   
+  // Add a function to manually refresh data
+  const refreshDashboardData = () => {
+    fetchUserCars();
+    fetchUserStats();
+  };
+  
   useEffect(() => {
     if (user) {
       fetchUserCars();
-      fetchUserStats();
     }
   }, [user]);
+  
+  useEffect(() => {
+    if (user && cars.length > 0) {
+      fetchUserStats();
+    }
+  }, [user, cars.length]);
   
   return {
     cars,
     isLoading,
     stats,
     fetchUserCars,
-    fetchUserStats
+    fetchUserStats,
+    refreshDashboardData
   };
 };

@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "@/providers/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -24,18 +24,27 @@ import { verifyAdminPrivileges, ensureAdminMetadata } from "@/utils/adminSetup";
 import UsersTab from "@/components/admin/UsersTab";
 import ApprovalsTab from "@/components/admin/ApprovalsTab";
 
-export interface AdminDashboardProps {
-  initialTab?: string;
-}
-
-const AdminDashboard = ({ initialTab }: AdminDashboardProps) => {
+const AdminDashboard = () => {
   const { user, session } = useAuth();
   const { toast } = useToast();
-  const { tab } = useParams<{ tab?: string }>();
+  const location = useLocation();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
-  const activeTab = tab || initialTab || "listings";
+  
+  // Determine active tab from URL path
+  const pathname = location.pathname;
+  let activeTab = 'listings';  // default tab
+  
+  if (pathname.includes('/admin/bookings')) {
+    activeTab = 'bookings';
+  } else if (pathname.includes('/admin/users')) {
+    activeTab = 'users';
+  } else if (pathname.includes('/admin/settings')) {
+    activeTab = 'settings';
+  } else if (pathname.includes('/admin/approvals')) {
+    activeTab = 'approvals';
+  }
 
   useEffect(() => {
     const checkAdminRole = async () => {
@@ -192,11 +201,21 @@ const AdminDashboard = ({ initialTab }: AdminDashboardProps) => {
       {/* Tabs content */}
       <Tabs defaultValue={activeTab} value={activeTab} className="mb-8">
         <TabsList className="mb-4">
-          <TabsTrigger value="listings">Car Listings</TabsTrigger>
-          <TabsTrigger value="bookings">Bookings</TabsTrigger>
-          <TabsTrigger value="users">Users</TabsTrigger>
-          <TabsTrigger value="settings">Fee Settings</TabsTrigger>
-          <TabsTrigger value="approvals">Approvals</TabsTrigger>
+          <TabsTrigger value="listings" asChild>
+            <a href="/admin/listings">Car Listings</a>
+          </TabsTrigger>
+          <TabsTrigger value="bookings" asChild>
+            <a href="/admin/bookings">Bookings</a>
+          </TabsTrigger>
+          <TabsTrigger value="users" asChild>
+            <a href="/admin/users">Users</a>
+          </TabsTrigger>
+          <TabsTrigger value="settings" asChild>
+            <a href="/admin/settings">Fee Settings</a>
+          </TabsTrigger>
+          <TabsTrigger value="approvals" asChild>
+            <a href="/admin/approvals">Approvals</a>
+          </TabsTrigger>
         </TabsList>
         
         {/* Listings Tab */}

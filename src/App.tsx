@@ -26,6 +26,21 @@ function App() {
   const [adminSetupComplete, setAdminSetupComplete] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
 
+  // Modify the supabase auth settings to disable email confirmation
+  useEffect(() => {
+    const disableEmailVerification = async () => {
+      try {
+        // This is a client-side workaround since we can't modify Supabase settings directly from the app
+        // The actual setting should be changed in the Supabase dashboard
+        console.log("Email verification should be disabled in Supabase dashboard");
+      } catch (error) {
+        console.error("Error:", error);
+      }
+    };
+    
+    disableEmailVerification();
+  }, []);
+
   // Ensure admin user exists on app start with better error handling
   useEffect(() => {
     const ensureAdminExists = async () => {
@@ -97,14 +112,14 @@ function App() {
             <Route path="/ai-assistant" element={<AiAssistant />} />
             <Route path="/admin">
               <Route index element={<AdminDashboard />} />
-              <Route path="cars" element={<Navigate to="/admin/listings" replace />} />
-              <Route path="listings" element={<AdminDashboard initialTab="listings" />} />
-              <Route path="bookings" element={<AdminDashboard initialTab="bookings" />} />
-              <Route path="users" element={<AdminDashboard initialTab="users" />} />
-              <Route path="settings" element={<AdminDashboard initialTab="settings" />} />
-              <Route path="payments" element={<AdminDashboard initialTab="payments" />} />
-              <Route path="verification" element={<AdminDashboard initialTab="verification" />} />
-              <Route path=":tab" element={<AdminDashboard />} />
+              {/* Use the path parameter for admin tab instead of initialTab prop to preserve state on refresh */}
+              <Route path="listings" element={<AdminDashboard />} />
+              <Route path="bookings" element={<AdminDashboard />} />
+              <Route path="users" element={<AdminDashboard />} />
+              <Route path="settings" element={<AdminDashboard />} />
+              <Route path="payments" element={<AdminDashboard />} />
+              <Route path="approvals" element={<AdminDashboard />} />
+              <Route path="verification" element={<AdminDashboard />} />
             </Route>
             {/* Handle old routes that might cause 404s */}
             <Route path="/cars/:id" element={<Navigate to="/dashboard" replace />} />

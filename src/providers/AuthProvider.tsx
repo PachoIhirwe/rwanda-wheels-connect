@@ -1,180 +1,221 @@
 
-import { createContext, useContext, useEffect, useState } from 'react';
-import { Session, User } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
+import { createContext, useContext, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { User, Session } from "@supabase/supabase-js";
+import { useToast } from "@/components/ui/use-toast";
 
-interface AuthContextType {
+interface AuthContextProps {
   user: User | null;
   session: Session | null;
-  isLoading: boolean;
-  userType: string | null;
+  userType: "admin" | "owner" | "renter" | null;
+  signUp: (email: string, password: string, metadata?: object) => Promise<{
+    error: any | null;
+    data: any | null;
+  }>;
+  signIn: (email: string, password: string) => Promise<{
+    error: any | null;
+    data: any | null;
+  }>;
   signOut: () => Promise<void>;
-  refreshUser: () => Promise<void>;
+  isVerified: boolean;
+  refreshSession: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType>({
+const AuthContext = createContext<AuthContextProps>({
   user: null,
   session: null,
-  isLoading: true,
   userType: null,
+  signUp: async () => ({ error: null, data: null }),
+  signIn: async () => ({ error: null, data: null }),
   signOut: async () => {},
-  refreshUser: async () => {},
+  isVerified: false,
+  refreshSession: async () => {},
 });
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+  return useContext(AuthContext);
+};
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [userType, setUserType] = useState<string | null>(null);
+  const [userType, setUserType] = useState<"admin" | "owner" | "renter" | null>(null);
+  const [isVerified, setIsVerified] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
   const { toast } = useToast();
-  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
-  // Track if this is the initial page load
-  const [isInitialPageLoad, setIsInitialPageLoad] = useState(true);
+
+  const refreshSession = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      console.error("Error refreshing session:", error);
+    } else {
+      setSession(data.session);
+      setUser(data.session?.user ?? null);
+      
+      if (data.session?.user) {
+        const userId = data.session.user.id;
+        
+        // Check if user is admin
+        try {
+          const { data: isAdmin } = await supabase.rpc('is_admin');
+          if (isAdmin) {
+            setUserType('admin');
+            setIsVerified(true);
+            return;
+          }
+        } catch (error) {
+          console.error("Error checking admin status:", error);
+        }
+        
+        // Get user type from profiles table
+        try {
+          const { data: profileData, error: profileError } = await supabase
+            .from('profiles')
+            .select('user_type, id_verified')
+            .eq('id', userId)
+            .single();
+            
+          if (profileError) {
+            console.error("Error fetching user profile:", profileError);
+          } else if (profileData) {
+            setUserType(profileData.user_type as any || 'renter');
+            setIsVerified(profileData.id_verified || false);
+          }
+        } catch (error) {
+          console.error("Error setting user type:", error);
+        }
+      }
+    }
+  };
 
   useEffect(() => {
-    console.log("AuthProvider initializing...");
-    let authStateSubscription: { unsubscribe: () => void } | null = null;
+    // Initial session check
+    refreshSession();
     
-    // Initialize authentication
-    const initAuth = async () => {
-      try {
-        // First check for existing session
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    // Set up auth state change listener
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, currentSession) => {
+        console.log("Auth state changed:", event);
+        setSession(currentSession);
+        setUser(currentSession?.user ?? null);
         
-        if (sessionError) {
-          throw sessionError;
-        }
-        
-        if (sessionData?.session) {
-          console.log("Initial session found:", sessionData.session.user.email);
-          setSession(sessionData.session);
-          setUser(sessionData.session.user);
+        if (event === 'SIGNED_IN' && currentSession?.user) {
+          const userId = currentSession.user.id;
           
-          // Fetch user type from profiles table
-          await fetchUserType(sessionData.session.user.id);
-        } else {
-          console.log("No initial session found");
+          // Check if user is admin
+          try {
+            const { data: isAdmin } = await supabase.rpc('is_admin');
+            if (isAdmin) {
+              setUserType('admin');
+              setIsVerified(true);
+              return;
+            }
+          } catch (error) {
+            console.error("Error checking admin status:", error);
+          }
+          
+          // Get user type from profiles table
+          try {
+            const { data: profileData, error: profileError } = await supabase
+              .from('profiles')
+              .select('user_type, id_verified')
+              .eq('id', userId)
+              .single();
+              
+            if (profileError) {
+              console.error("Error fetching user profile:", profileError);
+            } else if (profileData) {
+              setUserType(profileData.user_type as any || 'renter');
+              setIsVerified(profileData.id_verified || false);
+            }
+          } catch (error) {
+            console.error("Error setting user type:", error);
+          }
+        } else if (event === 'SIGNED_OUT') {
+          setUserType(null);
+          setIsVerified(false);
         }
-      } catch (error: any) {
-        console.error("Error checking session:", error.message);
-      } finally {
-        setIsLoading(false);
-        setInitialLoadComplete(true);
       }
-      
-      // Then set up auth state listener
-      authStateSubscription = supabase.auth.onAuthStateChange(
-        async (event, newSession) => {
-          console.log("Auth state changed:", event, newSession?.user?.email);
-          
-          if (newSession) {
-            setSession(newSession);
-            setUser(newSession.user);
-            
-            // Fetch user type on auth state change (when not initial page load)
-            if (!isInitialPageLoad || event === 'SIGNED_IN') {
-              setTimeout(() => {
-                fetchUserType(newSession.user.id);
-              }, 0);
-            }
-          } else {
-            setSession(null);
-            setUser(null);
-            setUserType(null);
-          }
-
-          // Only show toast for explicit sign in/out actions, not on page refresh or initial load
-          // And only after initial load is complete
-          if (initialLoadComplete && !isInitialPageLoad) {
-            if (event === 'SIGNED_IN') {
-              toast({
-                title: 'Signed in successfully',
-                description: `Welcome${newSession?.user?.email ? ` ${newSession.user.email}` : ''}!`,
-              });
-            } else if (event === 'SIGNED_OUT') {
-              toast({
-                title: 'Signed out',
-                description: 'You have been signed out successfully.',
-              });
-            }
-          }
-          
-          // After handling the first auth state change, mark initial page load as complete
-          if (isInitialPageLoad) {
-            setIsInitialPageLoad(false);
-          }
-        }
-      ).data.subscription;
-    };
-
-    initAuth();
-
+    );
+    
+    setLoading(false);
+    
     return () => {
-      console.log("AuthProvider cleanup, unsubscribing");
-      authStateSubscription?.unsubscribe();
+      authListener.subscription.unsubscribe();
     };
-  }, [toast, initialLoadComplete]);
+  }, []);
 
-  // Function to fetch user type from profiles
-  const fetchUserType = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('user_type')
-        .eq('id', userId)
-        .single();
-        
-      if (error) {
-        console.error('Error fetching user type:', error);
-        return;
+  const signUp = async (email: string, password: string, metadata?: object) => {
+    // Modified to not require email verification
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth`,
+        data: metadata || {}
+      }
+    });
+    
+    // Handle automatic sign-in after signup since we're disabling email verification
+    if (!error && data.user && !data.session) {
+      console.log("Auto signing in after signup");
+      return await signIn(email, password);
+    }
+    
+    return { data, error };
+  };
+
+  const signIn = async (email: string, password: string) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    
+    if (error) {
+      console.error("Sign in error:", error);
+      
+      // Handle common error cases
+      if (error.message.includes('Invalid login credentials')) {
+        toast({
+          title: "Login Failed",
+          description: "Invalid email or password. Please try again.",
+          variant: "destructive",
+        });
+      } else if (error.message.includes('Email not confirmed')) {
+        toast({
+          title: "Email Not Confirmed",
+          description: "Please check your inbox and confirm your email before logging in.",
+          variant: "warning",
+        });
       }
       
-      if (data) {
-        console.log('User type:', data.user_type);
-        setUserType(data.user_type);
-      }
-    } catch (error) {
-      console.error('Error in fetchUserType:', error);
+      return { data, error };
     }
+    
+    return { data, error };
   };
 
   const signOut = async () => {
-    try {
-      console.log("Signing out...");
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-    } catch (error: any) {
-      console.error('Error signing out:', error.message);
-      toast({
-        title: 'Error signing out',
-        description: error.message,
-        variant: 'destructive',
-      });
-    }
-  };
-
-  const refreshUser = async () => {
-    try {
-      console.log("Refreshing user data...");
-      const { data, error } = await supabase.auth.getUser();
-      if (error) throw error;
-      
-      if (data?.user) {
-        console.log("User refreshed:", data.user.email);
-        setUser(data.user);
-        await fetchUserType(data.user.id);
-      }
-    } catch (error: any) {
-      console.error('Error refreshing user:', error.message);
-    }
+    await supabase.auth.signOut();
+    setUser(null);
+    setSession(null);
+    setUserType(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, isLoading, userType, signOut, refreshUser }}>
-      {children}
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        userType,
+        signUp,
+        signIn,
+        signOut,
+        isVerified,
+        refreshSession,
+      }}
+    >
+      {!loading && children}
     </AuthContext.Provider>
   );
 };
