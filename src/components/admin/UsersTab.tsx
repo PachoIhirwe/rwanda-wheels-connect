@@ -63,38 +63,54 @@ const UsersTab = () => {
       if (profilesError) throw profilesError;
 
       // Now get user emails from auth
-      const { data: users, error: usersError } = await supabase.auth.admin.listUsers();
-      
-      if (usersError) {
-        console.error("Error fetching user emails:", usersError);
+      let authUsers: any[] = [];
+      try {
+        const { data: authData, error: authError } = await supabase.auth.admin.listUsers();
+        if (!authError && authData && authData.users) {
+          authUsers = authData.users;
+        }
+      } catch (error) {
+        console.error("Error fetching user emails:", error);
         // Continue with the data we have
       }
 
-      // Get car counts for each user
-      const { data: carCounts, error: carsError } = await supabase
+      // Get car counts per owner
+      const { data: carCountData, error: carsError } = await supabase
         .from('cars')
-        .select('owner_id, count')
-        .group('owner_id');
+        .select('owner_id, id');
         
       if (carsError) {
         console.error("Error fetching car counts:", carsError);
       }
 
-      // Get booking counts for each user
-      const { data: bookingCounts, error: bookingsError } = await supabase
+      // Aggregate car counts
+      const carCounts: Record<string, number> = {};
+      if (carCountData) {
+        carCountData.forEach((car) => {
+          carCounts[car.owner_id] = (carCounts[car.owner_id] || 0) + 1;
+        });
+      }
+
+      // Get booking counts per renter
+      const { data: bookingCountData, error: bookingsError } = await supabase
         .from('bookings')
-        .select('renter_id, count')
-        .group('renter_id');
+        .select('renter_id, id');
         
       if (bookingsError) {
         console.error("Error fetching booking counts:", bookingsError);
       }
 
+      // Aggregate booking counts
+      const bookingCounts: Record<string, number> = {};
+      if (bookingCountData) {
+        bookingCountData.forEach((booking) => {
+          bookingCounts[booking.renter_id] = (bookingCounts[booking.renter_id] || 0) + 1;
+        });
+      }
+
       // Map email to profiles
       const formattedUsers: UserProfile[] = profiles.map(profile => {
-        const userAuth = users?.data?.find(u => u.id === profile.id);
-        const carCount = carCounts?.find(c => c.owner_id === profile.id)?.count || 0;
-        const bookingCount = bookingCounts?.find(b => b.renter_id === profile.id)?.count || 0;
+        const userAuth = authUsers.find(u => u.id === profile.id);
         
         return {
           id: profile.id,
@@ -104,8 +120,8 @@ const UsersTab = () => {
           phone: profile.phone || '',
           user_type: profile.user_type || 'renter',
           created_at: profile.created_at ? new Date(profile.created_at).toLocaleDateString() : 'Unknown',
-          car_count: Number(carCount),
-          booking_count: Number(bookingCount)
+          car_count: carCounts[profile.id] || 0,
+          booking_count: bookingCounts[profile.id] || 0
         };
       });
 

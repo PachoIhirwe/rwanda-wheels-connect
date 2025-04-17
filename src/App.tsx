@@ -98,12 +98,12 @@ function App() {
             <Route path="/admin">
               <Route index element={<AdminDashboard />} />
               <Route path="cars" element={<Navigate to="/admin/listings" replace />} />
-              <Route path="listings" element={<AdminDashboard />} />
-              <Route path="bookings" element={<AdminDashboard tab="bookings" />} />
-              <Route path="users" element={<AdminDashboard tab="users" />} />
-              <Route path="settings" element={<AdminDashboard tab="settings" />} />
-              <Route path="payments" element={<AdminDashboard tab="payments" />} />
-              <Route path="verification" element={<AdminDashboard tab="verification" />} />
+              <Route path="listings" element={<AdminDashboard initialTab="listings" />} />
+              <Route path="bookings" element={<AdminDashboard initialTab="bookings" />} />
+              <Route path="users" element={<AdminDashboard initialTab="users" />} />
+              <Route path="settings" element={<AdminDashboard initialTab="settings" />} />
+              <Route path="payments" element={<AdminDashboard initialTab="payments" />} />
+              <Route path="verification" element={<AdminDashboard initialTab="verification" />} />
               <Route path=":tab" element={<AdminDashboard />} />
             </Route>
             {/* Handle old routes that might cause 404s */}

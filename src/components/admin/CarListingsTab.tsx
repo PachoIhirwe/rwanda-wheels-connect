@@ -36,7 +36,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -85,7 +84,15 @@ const CarListingsTab = () => {
         `)
         .order('created_at', { ascending: false });
       
-      if (carsError) throw carsError;
+      if (carsError) {
+        console.error("Error fetching car listings:", carsError);
+        throw carsError;
+      }
+      
+      if (!carsData) {
+        setListings([]);
+        return;
+      }
       
       // Create an array to hold the formatted listings
       const formattedListings: CarListing[] = [];

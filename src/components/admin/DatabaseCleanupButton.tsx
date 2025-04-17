@@ -30,11 +30,11 @@ const DatabaseCleanupButton = () => {
       
       // First, directly delete from each table to ensure immediate cleanup
       // This is a backup in case the function call fails
-      const tables = ['bookings', 'car_images', 'cars', 'agreement_records'];
+      const tables = ['agreement_records', 'bookings', 'car_images', 'cars'];
       
       for (const table of tables) {
         const { error } = await supabase
-          .from(table)
+          .from(table as any)
           .delete()
           .not('id', 'eq', 'x'); // Trick to delete all rows
           

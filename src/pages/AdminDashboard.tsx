@@ -23,14 +23,18 @@ import DatabaseCleanupButton from "@/components/admin/DatabaseCleanupButton";
 import { verifyAdminPrivileges, ensureAdminMetadata } from "@/utils/adminSetup";
 import UsersTab from "@/components/admin/UsersTab";
 
-const AdminDashboard = () => {
+interface AdminDashboardProps {
+  tab?: string;
+}
+
+const AdminDashboard = ({ tab: initialTab }: AdminDashboardProps = {}) => {
   const { user, session } = useAuth();
   const { toast } = useToast();
   const { tab } = useParams<{ tab?: string }>();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
-  const activeTab = tab || "listings";
+  const activeTab = tab || initialTab || "listings";
 
   useEffect(() => {
     const checkAdminRole = async () => {
