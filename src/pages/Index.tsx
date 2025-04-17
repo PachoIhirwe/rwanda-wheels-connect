@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Layout from "@/components/layout/Layout";
@@ -14,99 +13,12 @@ import {
   Star,
 } from "lucide-react";
 
-// Mock data - In real app, this would come from an API
-const featuredCars = [
-  {
-    id: 1,
-    title: "Toyota RAV4 2022",
-    location: "Kigali, Rwanda",
-    price: 45000,
-    image: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?q=80&w=1470&auto=format&fit=crop",
-    rating: 4.8,
-    year: 2022,
-    seats: 5,
-    featured: true,
-  },
-  {
-    id: 2,
-    title: "Honda CR-V",
-    location: "Butare, Rwanda",
-    price: 40000,
-    image: "https://images.unsplash.com/photo-1605559424843-9e4c228bf1c2?q=80&w=1528&auto=format&fit=crop",
-    rating: 4.7,
-    year: 2021,
-    seats: 5,
-    featured: true,
-  },
-  {
-    id: 3,
-    title: "Mercedes GLC",
-    location: "Kigali, Rwanda",
-    price: 78000,
-    image: "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?q=80&w=1470&auto=format&fit=crop",
-    rating: 4.9,
-    year: 2023,
-    seats: 5,
-    featured: true,
-  },
-  {
-    id: 4,
-    title: "Jeep Wrangler",
-    location: "Musanze, Rwanda",
-    price: 65000,
-    image: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=1470&auto=format&fit=crop",
-    rating: 4.6,
-    year: 2021,
-    seats: 4,
-    featured: true,
-  }
-];
+// Empty arrays for cars data - will be populated from the database in real implementation
+const featuredCars: any[] = [];
+const popularCars: any[] = [];
 
-const popularCars = [
-  {
-    id: 5,
-    title: "Hyundai Tucson",
-    location: "Kigali, Rwanda",
-    price: 38000,
-    image: "https://images.unsplash.com/photo-1580273916550-e323be2ae537?q=80&w=1528&auto=format&fit=crop",
-    rating: 4.5,
-    year: 2021,
-    seats: 5,
-  },
-  {
-    id: 6,
-    title: "Toyota Fortuner",
-    location: "Gisenyi, Rwanda",
-    price: 52000,
-    image: "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?q=80&w=1470&auto=format&fit=crop",
-    rating: 4.7,
-    year: 2022,
-    seats: 7,
-  },
-  {
-    id: 7,
-    title: "Suzuki Jimny",
-    location: "Kigali, Rwanda",
-    price: 35000,
-    image: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?q=80&w=1470&auto=format&fit=crop",
-    rating: 4.4,
-    year: 2020,
-    seats: 4,
-  },
-  {
-    id: 8,
-    title: "Kia Sportage",
-    location: "Butare, Rwanda",
-    price: 42000,
-    image: "https://images.unsplash.com/photo-1619767886558-efdc4e4c8418?q=80&w=1372&auto=format&fit=crop",
-    rating: 4.6,
-    year: 2022,
-    seats: 5,
-  },
-];
-
-// Combine for "all cars" section
-const allCars = [...featuredCars, ...popularCars];
+// Empty array for "all cars" section
+const allCars: any[] = [];
 
 const Index = () => {
   const [mounted, setMounted] = useState(false);
@@ -161,7 +73,17 @@ const Index = () => {
           </Button>
         </div>
         
-        <CarGrid cars={featuredCars} />
+        {featuredCars.length > 0 ? (
+          <CarGrid cars={featuredCars} />
+        ) : (
+          <div className="text-center py-16 bg-muted/30 rounded-lg">
+            <Car className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+            <p className="text-xl font-semibold mb-2">No featured cars yet</p>
+            <p className="text-muted-foreground mb-6">
+              Check back later for our featured selections
+            </p>
+          </div>
+        )}
       </section>
 
       {/* How it Works */}
@@ -211,7 +133,17 @@ const Index = () => {
       {/* Popular Cars */}
       <section className="container py-12 md:py-16">
         <h2 className="text-3xl font-bold mb-8">Popular in Rwanda</h2>
-        <CarGrid cars={popularCars} />
+        {popularCars.length > 0 ? (
+          <CarGrid cars={popularCars} />
+        ) : (
+          <div className="text-center py-16 bg-muted/30 rounded-lg">
+            <Car className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+            <p className="text-xl font-semibold mb-2">No popular cars yet</p>
+            <p className="text-muted-foreground mb-6">
+              Be the first to list your car and become popular!
+            </p>
+          </div>
+        )}
       </section>
 
       {/* Become a Host */}
@@ -260,70 +192,16 @@ const Index = () => {
         <div className="text-center mb-10">
           <h2 className="text-3xl font-bold">What Our Users Say</h2>
           <p className="text-muted-foreground mt-2">
-            Read testimonials from our happy customers
+            Customer testimonials will appear here
           </p>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="bg-background p-6 rounded-lg border">
-            <div className="flex text-amber-400 mb-3">
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-            </div>
-            <p className="mb-4 italic">
-              "Great service and well-maintained cars. The process was smooth from booking to return. Will definitely use again!"
-            </p>
-            <div className="flex items-center">
-              <div className="w-10 h-10 bg-muted rounded-full mr-3"></div>
-              <div>
-                <p className="font-semibold">Jean Pierre</p>
-                <p className="text-sm text-muted-foreground">Kigali</p>
-              </div>
-            </div>
-          </div>
-          
-          <div className="bg-background p-6 rounded-lg border">
-            <div className="flex text-amber-400 mb-3">
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-            </div>
-            <p className="mb-4 italic">
-              "As a car owner, listing my vehicle has been a great source of extra income. The platform makes it easy to manage bookings."
-            </p>
-            <div className="flex items-center">
-              <div className="w-10 h-10 bg-muted rounded-full mr-3"></div>
-              <div>
-                <p className="font-semibold">Marie Claire</p>
-                <p className="text-sm text-muted-foreground">Butare</p>
-              </div>
-            </div>
-          </div>
-          
-          <div className="bg-background p-6 rounded-lg border">
-            <div className="flex text-amber-400 mb-3">
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-              <Star className="h-5 w-5 fill-current" />
-            </div>
-            <p className="mb-4 italic">
-              "I needed a 4x4 for a trip to Akagera and found the perfect vehicle on Rwanda Wheels. Safe, reliable and affordable!"
-            </p>
-            <div className="flex items-center">
-              <div className="w-10 h-10 bg-muted rounded-full mr-3"></div>
-              <div>
-                <p className="font-semibold">Emmanuel</p>
-                <p className="text-sm text-muted-foreground">Gisenyi</p>
-              </div>
-            </div>
-          </div>
+        <div className="text-center py-16">
+          <Star className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <p className="text-xl font-semibold mb-2">No reviews yet</p>
+          <p className="text-muted-foreground mb-6">
+            Be the first to rent a car and share your experience!
+          </p>
         </div>
       </section>
 
@@ -414,6 +292,27 @@ const Index = () => {
 };
 
 // Icon components for app section
+const Search = ({ className }: { className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+  </svg>
+);
+
+const Users = ({ className }: { className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 1 0 7.75" />
+  </svg>
+);
+
+const Phone = ({ className }: { className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+  </svg>
+);
+
 const AppleIcon = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M12 19c-2.3 0-6.4-.2-6.4-4 0-3.6 1-6.5 2.5-9 1.5-2.6 3-3.6 4-3.6s2.4 1 4 3.6c1.5 2.5 2.5 5.4 2.5 9 0 3.8-4.1 4-6.5 4z" />
@@ -434,28 +333,6 @@ const Smartphone = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
     <line x1="12" y1="18" x2="12.01" y2="18" />
-  </svg>
-);
-
-const Search = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <circle cx="11" cy="11" r="8" />
-    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-  </svg>
-);
-
-const Users = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-);
-
-const Phone = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
   </svg>
 );
 

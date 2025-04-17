@@ -2,6 +2,7 @@
 import { useState } from "react";
 import CarCard from "./CarCard";
 import { Button } from "@/components/ui/button";
+import { Car } from "lucide-react";
 
 interface Car {
   id: number;
@@ -35,6 +36,21 @@ const CarGrid = ({
   };
   
   const displayedCars = cars.slice(0, visibleCars);
+  
+  if (cars.length === 0) {
+    return (
+      <div className={className}>
+        {title && <h2 className="text-2xl font-semibold mb-6">{title}</h2>}
+        <div className="text-center py-16 bg-muted/30 rounded-lg">
+          <Car className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <p className="text-xl font-semibold mb-2">No cars available</p>
+          <p className="text-muted-foreground">
+            No cars match your criteria at the moment
+          </p>
+        </div>
+      </div>
+    );
+  }
   
   return (
     <div className={className}>
