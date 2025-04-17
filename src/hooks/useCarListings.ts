@@ -5,12 +5,22 @@ import { CarListing } from "@/types/admin";
 import { fetchCarListings } from "@/utils/carListingsFetcher";
 import { approveRejectCar, updateCarListingStatus } from "@/utils/carApprovalUtils";
 import { useRejectionDialog } from "@/hooks/useRejectionDialog";
+import { useLoadingState } from "@/hooks/useLoadingState";
 
 export const useCarListings = () => {
   const [listings, setListings] = useState<CarListing[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [processingIds, setProcessingIds] = useState<string[]>([]);
   const { toast } = useToast();
+  
+  // Use our loading state hook
+  const {
+    isLoading,
+    startLoading,
+    stopLoading,
+    processingIds,
+    addProcessingId,
+    removeProcessingId,
+    isProcessing
+  } = useLoadingState();
   
   // Use our rejection dialog hook
   const {
@@ -22,16 +32,14 @@ export const useCarListings = () => {
     openRejectionDialog
   } = useRejectionDialog();
 
-  const isFetching = useCallback(() => processingIds.length > 0, [processingIds]);
-  
   // Function to refresh car listings data
   const refreshListings = useCallback(async (showToast = false) => {
-    if (isFetching()) {
+    if (processingIds.length > 0) {
       console.log("Skipping refresh as we're already processing operations");
       return;
     }
     
-    setIsLoading(true);
+    startLoading();
     
     try {
       const formattedListings = await fetchCarListings();
@@ -51,9 +59,9 @@ export const useCarListings = () => {
         variant: "destructive"
       });
     } finally {
-      setIsLoading(false);
+      stopLoading();
     }
-  }, [toast, isFetching]);
+  }, [toast, processingIds, startLoading, stopLoading]);
   
   // Initial data load
   useEffect(() => {
@@ -72,7 +80,7 @@ export const useCarListings = () => {
   
   // Process approval or rejection
   const processApprovalOrRejection = async (id: string, approve: boolean, note: string = "") => {
-    setProcessingIds(prev => [...prev, id]);
+    addProcessingId(id);
     
     try {
       await approveRejectCar(id, approve, note);
@@ -99,7 +107,7 @@ export const useCarListings = () => {
         variant: "destructive"
       });
     } finally {
-      setProcessingIds(prev => prev.filter(item => item !== id));
+      removeProcessingId(id);
     }
   };
 
