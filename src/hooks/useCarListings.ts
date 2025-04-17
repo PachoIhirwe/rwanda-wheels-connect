@@ -84,21 +84,24 @@ export const useCarListings = () => {
     addProcessingId(id);
     
     try {
+      // Make the API call to update the car status
       const result = await approveRejectCar(id, approve, note);
       console.log(`${approve ? 'Approval' : 'Rejection'} API response:`, result);
       
       // Update local state with the new status
       setListings(prev => updateCarListingStatus(prev, id, approve, note));
       
+      // Show success toast
       toast({
         title: approve ? "Car Approved" : "Car Rejected",
         description: `The car listing has been ${approve ? 'approved' : 'rejected'} successfully.`,
         variant: approve ? "default" : "destructive",
       });
       
+      // Close the rejection dialog if it's open
       setRejectionDialogOpen(false);
       
-      // Refresh the data after a short delay
+      // Refresh the data after a short delay to ensure DB consistency
       setTimeout(() => {
         refreshListings(false);
       }, 500);

@@ -10,21 +10,26 @@ export const approveRejectCar = async (
   console.log(`Processing ${approve ? 'approval' : 'rejection'} for car: ${id}`);
   
   try {
-    // Create the update data object
-    const updateData: { available: boolean; rejection_note?: string | null } = {
+    // Create the update data object with explicit typing
+    const updateData: { 
+      available: boolean; 
+      rejection_note?: string | null;
+    } = {
       available: approve
     };
     
+    // Handle rejection note - add when rejecting, clear when approving
     if (!approve && note) {
       updateData.rejection_note = note;
     } else if (approve) {
-      // Clear any rejection notes when approving
+      // Always clear rejection notes when approving
       updateData.rejection_note = null;
     }
     
     // Debug the update operation
-    console.log(`Updating car ${id} with data:`, updateData);
+    console.log(`Updating car ${id} with data:`, JSON.stringify(updateData));
     
+    // Perform the update with full debugging
     const { data, error } = await supabase
       .from('cars')
       .update(updateData)
@@ -36,8 +41,10 @@ export const approveRejectCar = async (
       throw error;
     }
     
+    // Log the successful response
     console.log(`Car ${approve ? 'approval' : 'rejection'} response:`, data);
     
+    // Return the updated data
     return data;
   } catch (error) {
     console.error(`Exception during car ${approve ? 'approval' : 'rejection'}:`, error);
