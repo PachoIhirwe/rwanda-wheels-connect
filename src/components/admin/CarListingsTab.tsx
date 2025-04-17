@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/providers/AuthProvider";
@@ -9,46 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { 
-  Search, 
-  ArrowUpRight, 
-  FileDown, 
-  CheckCircle, 
-  XCircle, 
-  Loader2 
-} from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-
-interface CarListing {
-  id: string;
-  car: string;
-  owner: string;
-  location: string;
-  status: string;
-  date: string;
-  make?: string;
-  model?: string;
-  rejection_note?: string;
-}
+import CarListingsTable from "./car-listings/CarListingsTable";
+import SearchExportHeader from "./car-listings/SearchExportHeader";
+import RejectionDialog from "./car-listings/RejectionDialog";
+import { CarListing } from "@/types/admin";
 
 const CarListingsTab = () => {
   const [listings, setListings] = useState<CarListing[]>([]);
@@ -217,19 +182,6 @@ const CarListingsTab = () => {
     listing.owner.toLowerCase().includes(searchTerm.toLowerCase()) ||
     listing.location.toLowerCase().includes(searchTerm.toLowerCase())
   );
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "pending":
-        return <Badge variant="outline" className="bg-yellow-50 text-amber-700 hover:bg-yellow-50">Pending</Badge>;
-      case "approved":
-        return <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50">Approved</Badge>;
-      case "rejected":
-        return <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50">Rejected</Badge>;
-      default:
-        return <Badge variant="outline">{status}</Badge>;
-    }
-  };
   
   const handleExport = () => {
     // Generate CSV content
@@ -259,143 +211,30 @@ const CarListingsTab = () => {
           <CardTitle>Car Listings</CardTitle>
           <CardDescription>Review and manage car listings</CardDescription>
         </div>
-        <div className="flex items-center space-x-2">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search listings..."
-              className="pl-8 w-[200px]"
-              value={searchTerm}
-              onChange={handleSearch}
-            />
-          </div>
-          <Button variant="outline" size="sm" className="h-9" onClick={handleExport}>
-            <FileDown className="mr-2 h-4 w-4" />
-            Export
-          </Button>
-        </div>
+        <SearchExportHeader 
+          searchTerm={searchTerm}
+          handleSearch={handleSearch}
+          handleExport={handleExport}
+        />
       </CardHeader>
       <CardContent>
-        {isLoading ? (
-          <div className="flex justify-center items-center p-8">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Car</TableHead>
-                <TableHead>Owner</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredListings.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
-                    No car listings found
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filteredListings.map((listing) => (
-                  <TableRow key={listing.id}>
-                    <TableCell>{listing.car}</TableCell>
-                    <TableCell>{listing.owner}</TableCell>
-                    <TableCell>{listing.location}</TableCell>
-                    <TableCell>{getStatusBadge(listing.status)}</TableCell>
-                    <TableCell>{listing.date}</TableCell>
-                    <TableCell>
-                      {listing.rejection_note ? (
-                        <span className="text-sm text-muted-foreground">{listing.rejection_note}</span>
-                      ) : listing.status === "rejected" ? (
-                        <span className="text-sm text-muted-foreground italic">No reason provided</span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex space-x-2">
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="h-8 w-8 p-0"
-                          title="View details"
-                          onClick={() => window.open(`/car/${listing.id}`, '_blank')}
-                        >
-                          <ArrowUpRight className="h-4 w-4" />
-                        </Button>
-                        {listing.status === "pending" && (
-                          <>
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              className="h-8 w-8 p-0 text-green-700"
-                              onClick={() => handleApproveReject(listing.id, true)}
-                              disabled={processingIds.includes(listing.id)}
-                              title="Approve listing"
-                            >
-                              {processingIds.includes(listing.id) ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <CheckCircle className="h-4 w-4" />
-                              )}
-                            </Button>
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              className="h-8 w-8 p-0 text-red-700"
-                              onClick={() => handleApproveReject(listing.id, false)}
-                              disabled={processingIds.includes(listing.id)}
-                              title="Reject listing"
-                            >
-                              {processingIds.includes(listing.id) ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <XCircle className="h-4 w-4" />
-                              )}
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        )}
+        <CarListingsTable
+          listings={listings}
+          filteredListings={filteredListings}
+          isLoading={isLoading}
+          processingIds={processingIds}
+          handleApproveReject={handleApproveReject}
+        />
       </CardContent>
 
       {/* Rejection Note Dialog */}
-      <Dialog open={rejectionDialogOpen} onOpenChange={setRejectionDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Reject Car Listing</DialogTitle>
-            <DialogDescription>
-              Please provide a reason for rejecting this listing. This will be visible to the car owner.
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea
-            placeholder="Explain why this listing is being rejected..."
-            value={rejectionNote}
-            onChange={(e) => setRejectionNote(e.target.value)}
-            className="min-h-[100px]"
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRejectionDialogOpen(false)}>Cancel</Button>
-            <Button 
-              variant="destructive" 
-              onClick={handleSubmitRejection}
-              disabled={!rejectionNote.trim()}
-            >
-              Reject Listing
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RejectionDialog
+        rejectionDialogOpen={rejectionDialogOpen}
+        setRejectionDialogOpen={setRejectionDialogOpen}
+        rejectionNote={rejectionNote}
+        setRejectionNote={setRejectionNote}
+        handleSubmitRejection={handleSubmitRejection}
+      />
     </Card>
   );
 };
