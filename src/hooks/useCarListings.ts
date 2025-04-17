@@ -34,6 +34,7 @@ export const useCarListings = () => {
 
   // Function to refresh car listings data
   const refreshListings = useCallback(async (showToast = false) => {
+    // Don't refresh while processing approvals/rejections
     if (processingIds.length > 0) {
       console.log("Skipping refresh as we're already processing operations");
       return;
@@ -61,15 +62,22 @@ export const useCarListings = () => {
     } finally {
       stopLoading();
     }
-  }, [toast, processingIds, startLoading, stopLoading]);
+  }, [processingIds, startLoading, stopLoading, toast]);
   
-  // Initial data load
+  // Initial data load - ONLY ONCE on mount
   useEffect(() => {
     refreshListings();
+    // Removed auto-refresh interval to prevent constant reloading
   }, [refreshListings]);
   
   // Handler for approving or rejecting a car listing
   const handleApproveReject = async (id: string, approve: boolean) => {
+    // If already processing this car, prevent duplicate requests
+    if (processingIds.includes(id)) {
+      console.log(`Already processing car ${id}, skipping duplicate request`);
+      return;
+    }
+    
     if (!approve) {
       openRejectionDialog(id);
       return;
@@ -81,15 +89,22 @@ export const useCarListings = () => {
   // Process approval or rejection
   const processApprovalOrRejection = async (id: string, approve: boolean, note: string = "") => {
     console.log(`Starting ${approve ? 'approval' : 'rejection'} process for car ID: ${id}`);
+    
+    // Prevent duplicate processing
+    if (processingIds.includes(id)) {
+      console.log(`Already processing car ${id}, skipping duplicate request`);
+      return;
+    }
+    
     addProcessingId(id);
     
     try {
+      // Update local state first for immediate feedback
+      setListings(prev => updateCarListingStatus(prev, id, approve, note));
+      
       // Make the API call to update the car status
       const result = await approveRejectCar(id, approve, note);
       console.log(`${approve ? 'Approval' : 'Rejection'} API response:`, result);
-      
-      // Update local state with the new status
-      setListings(prev => updateCarListingStatus(prev, id, approve, note));
       
       // Show success toast
       toast({
@@ -100,14 +115,12 @@ export const useCarListings = () => {
       
       // Close the rejection dialog if it's open
       setRejectionDialogOpen(false);
-      
-      // Refresh the data after a short delay to ensure DB consistency
-      setTimeout(() => {
-        refreshListings(false);
-      }, 500);
-      
     } catch (error) {
       console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
+      
+      // Revert the local state change since the API call failed
+      refreshListings(false);
+      
       toast({
         title: "Error",
         description: `Failed to ${approve ? 'approve' : 'reject'} the car listing.`,

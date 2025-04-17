@@ -29,7 +29,8 @@ const CarListingActions = ({
         <ArrowUpRight className="h-4 w-4" />
       </Button>
       
-      {listing.status === "pending" && (
+      {/* Only show approve/reject buttons for pending listings */}
+      {(listing.status === "pending" || listing.available === null) && (
         <>
           <Button 
             variant="outline" 
