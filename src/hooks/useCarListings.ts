@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -13,11 +12,9 @@ export const useCarListings = () => {
   const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
   const { toast } = useToast();
 
-  // Use a ref to prevent multiple simultaneous fetches
   const isFetching = useCallback(() => processingIds.length > 0, [processingIds]);
   
   const refreshListings = useCallback(async (showToast = false) => {
-    // Don't refresh if already fetching data or processing approvals
     if (isFetching()) {
       console.log("Skipping refresh as we're already processing operations");
       return;
@@ -27,7 +24,6 @@ export const useCarListings = () => {
     setIsLoading(true);
     
     try {
-      // Fetch car listings with improved error handling
       const { data: carsData, error: carsError } = await supabase
         .from('cars')
         .select(`
@@ -56,12 +52,9 @@ export const useCarListings = () => {
       
       console.log(`Fetched ${carsData.length} car listings`);
       
-      // Create an array to hold the formatted listings
       const formattedListings: CarListing[] = [];
       
-      // Process each car
       for (const car of carsData) {
-        // Get owner details
         const { data: ownerData, error: ownerError } = await supabase
           .from('profiles')
           .select('first_name, last_name')
@@ -72,11 +65,10 @@ export const useCarListings = () => {
           console.error("Error fetching owner details:", ownerError);
         }
         
-        // Create a proper Profile object or null
         const ownerProfile: Profile | null = ownerData ? {
           first_name: ownerData.first_name || '',
           last_name: ownerData.last_name || '',
-          email: '' // We don't fetch email from profiles table as it doesn't exist there
+          email: ''
         } : null;
         
         formattedListings.push({
@@ -119,13 +111,11 @@ export const useCarListings = () => {
     }
   }, [toast, isFetching, processingIds.length]);
   
-  // Load data on initial mount
   useEffect(() => {
     refreshListings();
   }, [refreshListings]);
   
   const handleApproveReject = async (id: string, approve: boolean) => {
-    // For rejection, open dialog to collect reason
     if (!approve) {
       setRejectCarId(id);
       setRejectionNote("");
@@ -133,18 +123,15 @@ export const useCarListings = () => {
       return;
     }
     
-    // For approval, proceed directly
     await processApprovalOrRejection(id, approve);
   };
   
   const processApprovalOrRejection = async (id: string, approve: boolean, note: string = "") => {
-    // Add the id to processing state
     setProcessingIds(prev => [...prev, id]);
     
     try {
       console.log(`Processing ${approve ? 'approval' : 'rejection'} for car: ${id}`);
       
-      // Update the car's available status and rejection note if applicable
       const updateData: { available: boolean; rejection_note?: string } = {
         available: approve
       };
@@ -166,7 +153,6 @@ export const useCarListings = () => {
       
       console.log(`Car ${approve ? 'approval' : 'rejection'} response:`, data);
       
-      // Update the local state
       setListings(prev => 
         prev.map(listing => 
           listing.id === id 
@@ -186,10 +172,8 @@ export const useCarListings = () => {
         variant: approve ? "default" : "destructive",
       });
       
-      // Close the dialog if it was a rejection
       setRejectionDialogOpen(false);
       
-      // Refresh listings after a short delay to ensure DB has updated
       setTimeout(() => {
         refreshListings(false);
       }, 500);
@@ -202,7 +186,6 @@ export const useCarListings = () => {
         variant: "destructive"
       });
     } finally {
-      // Remove the id from processing state
       setProcessingIds(prev => prev.filter(item => item !== id));
     }
   };
