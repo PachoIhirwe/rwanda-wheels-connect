@@ -41,11 +41,6 @@ export const approveRejectCar = async (
       throw error;
     }
     
-    if (!data || data.length === 0) {
-      console.error('No data returned from update operation');
-      throw new Error('No data returned from update operation');
-    }
-    
     // Log the successful response
     console.log(`Car ${approve ? 'approval' : 'rejection'} response:`, data);
     

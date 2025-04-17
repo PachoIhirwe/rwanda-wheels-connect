@@ -16,6 +16,8 @@ const CarListingActions = ({
   handleApproveReject 
 }: CarListingActionsProps) => {
   const isProcessing = processingIds.includes(listing.id);
+  
+  // Consider a car pending if status is pending or available is null/undefined
   const isPending = listing.status === "pending" || listing.available === null;
   
   return (

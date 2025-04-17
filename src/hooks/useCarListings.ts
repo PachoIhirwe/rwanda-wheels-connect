@@ -10,6 +10,7 @@ import { useLoadingState } from "@/hooks/useLoadingState";
 export const useCarListings = () => {
   const [listings, setListings] = useState<CarListing[]>([]);
   const { toast } = useToast();
+  const [isRefreshing, setIsRefreshing] = useState(false);
   
   // Use our loading state hook
   const {
@@ -29,17 +30,25 @@ export const useCarListings = () => {
     rejectCarId,
     rejectionDialogOpen,
     setRejectionDialogOpen,
-    openRejectionDialog
+    openRejectionDialog,
+    closeRejectionDialog
   } = useRejectionDialog();
 
   // Function to refresh car listings data
   const refreshListings = useCallback(async (showToast = false) => {
+    // Prevent multiple simultaneous refresh calls
+    if (isRefreshing) {
+      console.log("Already refreshing, skipping duplicate request");
+      return;
+    }
+    
     // Don't refresh while processing approvals/rejections
     if (processingIds.length > 0) {
       console.log("Skipping refresh as we're already processing operations");
       return;
     }
     
+    setIsRefreshing(true);
     startLoading();
     
     try {
@@ -61,8 +70,9 @@ export const useCarListings = () => {
       });
     } finally {
       stopLoading();
+      setIsRefreshing(false);
     }
-  }, [processingIds, startLoading, stopLoading, toast]);
+  }, [processingIds, startLoading, stopLoading, toast, isRefreshing]);
   
   // Initial data load - ONLY ONCE on mount
   useEffect(() => {
@@ -115,10 +125,11 @@ export const useCarListings = () => {
       // Close the rejection dialog if it's open
       setRejectionDialogOpen(false);
       
-      // Refresh the listings after a successful operation but with a delay
+      // Wait a moment before refreshing to avoid immediate UI flicker
+      // This gives time for the database to update before we fetch fresh data
       setTimeout(() => {
         refreshListings(false);
-      }, 1000);
+      }, 1500);
       
     } catch (error) {
       console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
@@ -132,7 +143,11 @@ export const useCarListings = () => {
         variant: "destructive"
       });
     } finally {
-      removeProcessingId(id);
+      // Short timeout before removing the processing state
+      // This prevents UI jitter if the refresh happens quickly
+      setTimeout(() => {
+        removeProcessingId(id);
+      }, 500);
     }
   };
 
