@@ -34,16 +34,75 @@ export const markAdminFirstLoginComplete = () => {
 // Reset admin password
 export const resetAdminPassword = async (newPassword: string) => {
   try {
-    const { error } = await supabase.auth.updateUser({
+    // First update the user's password
+    const { error: passwordError } = await supabase.auth.updateUser({
       password: newPassword,
     });
 
-    if (error) throw error;
+    if (passwordError) throw passwordError;
+    
+    // Explicitly set admin metadata flags
+    const { error: metadataError } = await supabase.auth.updateUser({
+      data: { is_admin: true }
+    });
+    
+    if (metadataError) {
+      console.error("Warning: Failed to update admin metadata:", metadataError);
+      // Continue anyway since password was updated
+    }
     
     markAdminFirstLoginComplete();
     return true;
   } catch (error) {
     console.error("Error resetting admin password:", error);
+    return false;
+  }
+};
+
+// Verify current user has admin privileges
+export const verifyAdminPrivileges = async () => {
+  try {
+    // Call the is-admin edge function to verify admin status
+    const { data, error } = await supabase.functions.invoke('is-admin', {
+      body: {},
+    });
+    
+    if (error) throw error;
+    
+    return data?.isAdmin || false;
+  } catch (error) {
+    console.error("Error verifying admin privileges:", error);
+    return false;
+  }
+};
+
+// Ensure admin metadata is correctly set
+export const ensureAdminMetadata = async () => {
+  try {
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    
+    if (userError || !userData.user) {
+      throw userError || new Error("No authenticated user");
+    }
+    
+    if (userData.user.email === 'info@rwandawheels.com' || 
+        userData.user.email?.endsWith('@rwandawheels.com')) {
+      
+      // Update user metadata with admin flag
+      const { error: metadataError } = await supabase.auth.updateUser({
+        data: { is_admin: true }
+      });
+      
+      if (metadataError) {
+        console.error("Warning: Failed to update admin metadata:", metadataError);
+      }
+      
+      return true;
+    }
+    
+    return false;
+  } catch (error) {
+    console.error("Error ensuring admin metadata:", error);
     return false;
   }
 };

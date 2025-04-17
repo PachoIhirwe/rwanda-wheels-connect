@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { checkFirstAdminLogin } from "@/utils/adminSetup";
+import { checkFirstAdminLogin, ensureAdminMetadata } from "@/utils/adminSetup";
 import PasswordResetDialog from "@/components/admin/PasswordResetDialog";
 import { Car, Loader2 } from "lucide-react";
 
@@ -46,40 +45,30 @@ const AdminLogin = () => {
         throw new Error("Failed to establish session");
       }
       
-      console.log("Login successful, checking admin status...");
+      console.log("Login successful, ensuring admin metadata...");
       
-      // Update admin metadata flags
-      await supabase.auth.updateUser({
-        data: { is_admin: true }
-      });
+      // Ensure admin metadata flags are set
+      await ensureAdminMetadata();
       
-      await supabase.auth.admin.updateUserById(
-        data.session.user.id,
-        { 
-          user_metadata: { ...data.session.user.user_metadata, is_admin: true },
-          app_metadata: { is_admin: true }
-        }
-      ).catch(err => console.log("Admin update error (can be ignored):", err));
+      console.log("Checking admin privileges...");
       
       // Check if admin using the edge function
       const response = await supabase.functions.invoke('is-admin', {
         body: {},
-        headers: {
-          Authorization: `Bearer ${data.session.access_token}`
-        }
       });
       
       console.log("Admin check response:", response);
       
       if (response.error) {
         console.error("Admin check error:", response.error);
-        throw new Error("Error verifying admin privileges. Please try again.");
+        throw new Error(`Error verifying admin privileges: ${response.error.message}`);
       }
       
       if (!response.data?.isAdmin) {
+        console.error("User is not recognized as admin:", response.data?.debug);
         // Sign out if not admin
         await supabase.auth.signOut();
-        throw new Error("You don't have admin privileges");
+        throw new Error("You don't have admin privileges. Debug info: " + JSON.stringify(response.data?.debug));
       }
       
       // Check if first login

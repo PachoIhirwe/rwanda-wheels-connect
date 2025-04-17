@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import Index from "@/pages/Index";
@@ -36,20 +35,35 @@ function App() {
           const { data, error } = await supabase.auth.admin.createUser({
             email: 'info@rwandawheels.com',
             password: '12345678',
+            email_confirm: true,
             user_metadata: {
               is_admin: true
             },
             app_metadata: {
               is_admin: true,
               role: 'admin'
-            },
-            email_confirm: true
+            }
           });
           
           if (error) {
             console.log("Admin API error:", error.message);
           } else {
             console.log("Admin user created/updated successfully via admin API");
+            
+            // Try explicitly setting admin flag in metadata
+            try {
+              await supabase.auth.admin.updateUserById(
+                data.user.id,
+                { 
+                  user_metadata: { ...data.user.user_metadata, is_admin: true },
+                  app_metadata: { is_admin: true, role: 'admin' }
+                }
+              );
+              console.log("Admin metadata updated successfully via admin API");
+            } catch (updateError) {
+              console.error("Error updating admin metadata via admin API:", updateError);
+            }
+            
             setAdminSetupComplete(true);
             return;
           }
@@ -79,9 +93,11 @@ function App() {
             await supabase.auth.admin.updateUserById(
               signInData.user.id,
               {
+                user_metadata: { ...signInData.user.user_metadata, is_admin: true },
                 app_metadata: { is_admin: true, role: 'admin' }
               }
             );
+            console.log("Admin metadata updated successfully");
           } catch (error) {
             console.error("Failed to update app_metadata:", error);
           }
@@ -101,7 +117,7 @@ function App() {
         // If admin user doesn't exist, try to create it
         if (signInError && signInError.message.includes('Invalid login')) {
           console.log("Admin user doesn't exist, creating...");
-          const { error: signupError } = await supabase.auth.signUp({
+          const { data: signupData, error: signupError } = await supabase.auth.signUp({
             email: 'info@rwandawheels.com',
             password: '12345678',
             options: {
@@ -113,6 +129,22 @@ function App() {
             console.error("Error creating admin user:", signupError);
           } else {
             console.log("Admin user created successfully");
+            
+            // Try to update app_metadata
+            if (signupData?.user) {
+              try {
+                await supabase.auth.admin.updateUserById(
+                  signupData.user.id,
+                  {
+                    app_metadata: { is_admin: true }
+                  }
+                );
+                console.log("App metadata set successfully");
+              } catch (error) {
+                console.error("Failed to set app_metadata:", error);
+              }
+            }
+            
             setAdminSetupComplete(true);
           }
         } else {

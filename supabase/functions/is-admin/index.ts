@@ -55,50 +55,67 @@ serve(async (req) => {
       })
     }
 
-    // Check if the user is the specific admin email OR has the is_admin flag in metadata
+    // Check if the user is the admin email
     const isAdminEmail = user.email === 'info@rwandawheels.com';
     
-    // Check metadata for admin flag - look in both user_metadata and app_metadata
-    const isAdminMetadata = user.user_metadata?.is_admin === true || user.app_metadata?.is_admin === true;
+    // Check metadata for admin flag in both locations
+    const userMetadataAdmin = user.user_metadata?.is_admin === true;
+    const appMetadataAdmin = user.app_metadata?.is_admin === true;
     
-    // Check email domain as a fallback (for testing)
+    // Check email domain as a fallback
     const isAdminDomain = user.email?.endsWith('@rwandawheels.com') || false;
     
-    const isAdmin = isAdminEmail || isAdminMetadata || isAdminDomain;
+    const isAdmin = isAdminEmail || userMetadataAdmin || appMetadataAdmin || isAdminDomain;
     
     console.log(`User ${user.email} admin check:
       - Email match: ${isAdminEmail}
-      - Admin flag in metadata: ${isAdminMetadata}
+      - User metadata admin flag: ${userMetadataAdmin}
+      - App metadata admin flag: ${appMetadataAdmin}
       - Admin domain: ${isAdminDomain}
       - Final result: ${isAdmin}
     `);
     
     // If admin, update user metadata to ensure admin flag is set for future checks
-    if (isAdmin && !user.user_metadata?.is_admin) {
+    if (isAdmin) {
       try {
-        await supabaseClient.auth.admin.updateUserById(
+        // Update both user_metadata and app_metadata
+        const { error: updateError } = await supabaseClient.auth.admin.updateUserById(
           user.id,
           { 
             user_metadata: { ...user.user_metadata, is_admin: true },
             app_metadata: { is_admin: true }
           }
         );
-        console.log(`Updated user ${user.email} metadata with admin flag`);
+        
+        if (updateError) {
+          console.error("Failed to update user metadata:", updateError);
+        } else {
+          console.log(`Updated user ${user.email} metadata with admin flag`);
+        }
       } catch (updateError) {
-        console.error("Failed to update user metadata:", updateError);
+        console.error("Exception updating user metadata:", updateError);
         // Continue even if update fails
       }
     }
     
     // Return the result with 200 status
-    return new Response(JSON.stringify({ isAdmin }), {
+    return new Response(JSON.stringify({ 
+      isAdmin,
+      debug: {
+        email: user.email,
+        emailMatch: isAdminEmail,
+        userMetadataAdmin,
+        appMetadataAdmin,
+        domainMatch: isAdminDomain
+      }
+    }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (error) {
     console.error("Error in is-admin function:", error.message);
     return new Response(JSON.stringify({ error: error.message, isAdmin: false }), {
-      status: 401, // Changed to 401 for authentication errors
+      status: 401,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }
