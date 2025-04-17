@@ -31,26 +31,36 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
   const handleApproveCar = async () => {
     setIsApproving(true);
     try {
+      console.log(`Approving car with ID: ${car.id}`);
+      
       // Update to explicitly set available = true
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('cars')
         .update({ available: true })
-        .eq('id', car.id);
+        .eq('id', car.id)
+        .select();
         
-      if (error) throw error;
+      if (error) {
+        console.error('Error approving car:', error);
+        throw error;
+      }
+      
+      console.log('Car approval response:', data);
       
       toast({
         title: "Car Approved",
-        description: "The car listing has been approved",
+        description: "The car listing has been approved successfully",
       });
       
-      // Trigger a refresh of the data
-      onRefresh();
+      // Force a refresh of the data with a slight delay to allow the database to update
+      setTimeout(() => {
+        onRefresh();
+      }, 500);
     } catch (error) {
       console.error('Error approving car:', error);
       toast({
         title: "Error",
-        description: "Failed to approve car listing",
+        description: "Failed to approve car listing. Please try again.",
         variant: "destructive"
       });
     } finally {

@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import {
   Card,
@@ -28,8 +28,23 @@ const CarListingsTab = () => {
     setRejectionNote,
     setRejectionDialogOpen,
     handleApproveReject,
-    handleSubmitRejection
+    handleSubmitRejection,
+    refreshListings
   } = useCarListings();
+  
+  // Add refresh on mount and when tab becomes visible
+  useEffect(() => {
+    console.log("CarListingsTab mounted, fetching data");
+    refreshListings();
+    
+    // Set up interval to refresh data every 30 seconds
+    const intervalId = setInterval(() => {
+      console.log("Auto-refreshing car listings data");
+      refreshListings();
+    }, 30000);
+    
+    return () => clearInterval(intervalId);
+  }, [refreshListings]);
   
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);

@@ -33,16 +33,22 @@ const ApprovalsTab = () => {
     }
   }, [activeTab, fetchPendingCars, fetchPendingBookings]);
 
+  // Add refresh on tab change
+  useEffect(() => {
+    console.log("Active tab changed to:", activeTab);
+    refreshData();
+  }, [activeTab, refreshData]);
+
   // Add refresh on mount
   useEffect(() => {
     console.log("ApprovalsTab mounted, fetching initial data");
     refreshData();
     
-    // Set up interval to refresh data every 30 seconds
+    // Set up interval to refresh data every 20 seconds
     const intervalId = setInterval(() => {
       console.log("Auto-refreshing approvals data");
       refreshData();
-    }, 30000);
+    }, 20000);
     
     return () => clearInterval(intervalId);
   }, [refreshData]);

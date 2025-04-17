@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { CarListing, Profile } from "@/types/admin";
@@ -13,14 +13,21 @@ export const useCarListings = () => {
   const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
   const { toast } = useToast();
 
-  useEffect(() => {
-    fetchCarListings();
-  }, []);
+  // Use a ref to prevent multiple simultaneous fetches
+  const isFetching = useCallback(() => processingIds.length > 0, [processingIds]);
   
-  const fetchCarListings = async () => {
+  const refreshListings = useCallback(async (showToast = false) => {
+    // Don't refresh if already fetching data or processing approvals
+    if (isFetching()) {
+      console.log("Skipping refresh as we're already processing operations");
+      return;
+    }
+    
+    console.log("Refreshing car listings data...");
     setIsLoading(true);
+    
     try {
-      // Fetch car listings from the database
+      // Fetch car listings with improved error handling
       const { data: carsData, error: carsError } = await supabase
         .from('cars')
         .select(`
@@ -31,7 +38,9 @@ export const useCarListings = () => {
           available, 
           created_at,
           owner_id,
-          rejection_note
+          rejection_note,
+          price_per_day,
+          year
         `);
       
       if (carsError) {
@@ -40,9 +49,12 @@ export const useCarListings = () => {
       }
       
       if (!carsData) {
+        console.log("No car listings data returned");
         setListings([]);
         return;
       }
+      
+      console.log(`Fetched ${carsData.length} car listings`);
       
       // Create an array to hold the formatted listings
       const formattedListings: CarListing[] = [];
@@ -52,7 +64,7 @@ export const useCarListings = () => {
         // Get owner details
         const { data: ownerData, error: ownerError } = await supabase
           .from('profiles')
-          .select('first_name, last_name')
+          .select('first_name, last_name, email')
           .eq('id', car.owner_id)
           .single();
         
@@ -62,7 +74,7 @@ export const useCarListings = () => {
         const ownerProfile: Profile | null = ownerData ? {
           first_name: ownerData.first_name || '',
           last_name: ownerData.last_name || '',
-          email: '' // email might not be available in profiles table
+          email: ownerData.email || '' 
         } : null;
         
         formattedListings.push({
@@ -73,8 +85,8 @@ export const useCarListings = () => {
           owner: ownerProfile,
           owner_id: car.owner_id,
           location: car.location,
-          price_per_day: 0, // Default value
-          year: 0, // Default value
+          price_per_day: car.price_per_day || 0,
+          year: car.year || 0,
           created_at: car.created_at,
           image_url: null,
           status: car.available === null ? "pending" : car.available ? "approved" : "rejected",
@@ -84,7 +96,15 @@ export const useCarListings = () => {
         });
       }
       
+      console.log("Processed car listings:", formattedListings.length);
       setListings(formattedListings);
+      
+      if (showToast) {
+        toast({
+          title: "Updated",
+          description: "Car listings have been refreshed",
+        });
+      }
     } catch (error) {
       console.error("Error fetching car listings:", error);
       toast({
@@ -95,7 +115,12 @@ export const useCarListings = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [toast, isFetching, processingIds.length]);
+  
+  // Load data on initial mount
+  useEffect(() => {
+    refreshListings();
+  }, [refreshListings]);
   
   const handleApproveReject = async (id: string, approve: boolean) => {
     // For rejection, open dialog to collect reason
@@ -115,6 +140,8 @@ export const useCarListings = () => {
     setProcessingIds(prev => [...prev, id]);
     
     try {
+      console.log(`Processing ${approve ? 'approval' : 'rejection'} for car: ${id}`);
+      
       // Update the car's available status and rejection note if applicable
       const updateData: { available: boolean; rejection_note?: string } = {
         available: approve
@@ -124,12 +151,18 @@ export const useCarListings = () => {
         updateData.rejection_note = note;
       }
       
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('cars')
         .update(updateData)
-        .eq('id', id);
+        .eq('id', id)
+        .select();
         
-      if (error) throw error;
+      if (error) {
+        console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
+        throw error;
+      }
+      
+      console.log(`Car ${approve ? 'approval' : 'rejection'} response:`, data);
       
       // Update the local state
       setListings(prev => 
@@ -138,6 +171,7 @@ export const useCarListings = () => {
             ? { 
                 ...listing, 
                 status: approve ? 'approved' : 'rejected',
+                available: approve,
                 rejection_note: !approve ? note : listing.rejection_note
               }
             : listing
@@ -152,6 +186,11 @@ export const useCarListings = () => {
       
       // Close the dialog if it was a rejection
       setRejectionDialogOpen(false);
+      
+      // Refresh listings after a short delay to ensure DB has updated
+      setTimeout(() => {
+        refreshListings(false);
+      }, 500);
       
     } catch (error) {
       console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
@@ -181,6 +220,7 @@ export const useCarListings = () => {
     setRejectionNote,
     setRejectionDialogOpen,
     handleApproveReject,
-    handleSubmitRejection
+    handleSubmitRejection,
+    refreshListings
   };
 };
