@@ -21,7 +21,7 @@ const UserDashboard = () => {
       toast({
         title: "Warning",
         description: "Having trouble refreshing data. Please try again later.",
-        variant: "warning",
+        variant: "destructive", // Changed from "warning" to "destructive" as it's a valid variant
       });
       return;
     }
