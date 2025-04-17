@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, Navigate, useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { 
@@ -20,15 +20,18 @@ const UserDashboardLayout = ({ children }: UserDashboardLayoutProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { user, userType, signOut, session } = useAuth();
+  const { user, userType, signOut, session, refreshSession } = useAuth();
   const { toast } = useToast();
+  const sessionCheckRef = useRef(false);
   
   // Check authentication status on mount and refresh
   useEffect(() => {
-    if (!user || !session) {
-      console.log("No active user session detected in UserDashboardLayout");
+    if (!sessionCheckRef.current) {
+      // Perform initial session check
+      refreshSession();
+      sessionCheckRef.current = true;
     }
-  }, [user, session]);
+  }, [refreshSession]);
   
   // If not authenticated, redirect to auth page
   if (!user || !session) {

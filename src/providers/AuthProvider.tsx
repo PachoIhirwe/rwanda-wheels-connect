@@ -1,5 +1,5 @@
 
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useEffect, useCallback, useRef } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { useAuthState } from "@/hooks/useAuthState";
 import { useAuthMethods } from "@/hooks/useAuthMethods";
@@ -49,19 +49,41 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   } = useAuthState();
   
   const { signUp, signIn, signOut } = useAuthMethods();
+  const sessionCheckRef = useRef(false);
+
+  // Robust session management
+  const ensureSession = useCallback(async () => {
+    if (!sessionCheckRef.current) {
+      console.log("Initial auth check");
+      await refreshSession();
+      sessionCheckRef.current = true;
+    }
+  }, [refreshSession]);
 
   // Add this effect to persist auth state across page refreshes
   useEffect(() => {
     // Initial session check when the component mounts
-    refreshSession();
+    ensureSession();
     
-    // Set up interval to periodically refresh the session - reduced frequency from 10 minutes to 15
+    // Set up interval to periodically refresh the session to maintain persistence
     const intervalId = setInterval(() => {
       refreshSession();
     }, 900000); // Refresh every 15 minutes
     
-    return () => clearInterval(intervalId);
-  }, [refreshSession]);
+    // Watch for storage events to handle multi-tab scenarios
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'supabase.auth.token') {
+        refreshSession();
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [refreshSession, ensureSession]);
 
   return (
     <AuthContext.Provider

@@ -1,6 +1,6 @@
 
 import { Navigate, useNavigate } from "react-router-dom";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import UserDashboardLayout from "@/components/layout/UserDashboardLayout";
 import UserDashboardStats from "@/components/dashboard/UserDashboardStats";
 import UserCarsGrid from "@/components/dashboard/UserCarsGrid";
@@ -9,18 +9,19 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useToast } from "@/hooks/use-toast";
 
 const UserDashboard = () => {
-  const { user, session } = useAuth();
+  const { user, session, refreshSession } = useAuth();
   const { cars, isLoading, stats, refreshDashboardData } = useUserDashboard();
   const [refreshAttempts, setRefreshAttempts] = useState(0);
   const [lastRefreshTime, setLastRefreshTime] = useState(0);
+  const initialMount = useRef(true);
   const navigate = useNavigate();
   const { toast } = useToast();
 
   // Implement a controlled refresh function with error handling, rate limiting and debouncing
   const safeRefreshData = useCallback(async () => {
-    // Prevent refreshing too frequently (30 second minimum between refreshes)
+    // Prevent refreshing too frequently (60 second minimum between refreshes)
     const now = Date.now();
-    if (now - lastRefreshTime < 30000 && lastRefreshTime > 0) {
+    if (now - lastRefreshTime < 60000 && lastRefreshTime > 0) {
       return;
     }
     
@@ -28,7 +29,7 @@ const UserDashboard = () => {
       toast({
         title: "Warning",
         description: "Having trouble refreshing data. Please try again later.",
-        variant: "destructive", // Changed from "warning" to "destructive" as it's a valid variant
+        variant: "destructive",
       });
       return;
     }
@@ -43,30 +44,24 @@ const UserDashboard = () => {
     }
   }, [refreshAttempts, refreshDashboardData, toast, lastRefreshTime]);
   
-  // Add effect to refresh data on component mount with proper session check
-  // Modify to reduce frequent refreshes
+  // Session check and initial data load
   useEffect(() => {
-    let isMounted = true;
-    
-    if (session && user && isMounted) {
-      // Only refresh on initial load
-      if (lastRefreshTime === 0) {
+    if (initialMount.current && session && user) {
+      // Ensure we have the latest session data
+      refreshSession().then(() => {
+        // Only refresh data once on initial load
         safeRefreshData();
-      }
-      
-      // Reset refresh attempts after 1 minute
-      const timeout = setTimeout(() => {
-        if (isMounted) {
-          setRefreshAttempts(0);
-        }
-      }, 60000);
-      
-      return () => {
-        isMounted = false;
-        clearTimeout(timeout);
-      };
+      });
+      initialMount.current = false;
     }
-  }, [session, user, safeRefreshData, lastRefreshTime]);
+    
+    // Reset refresh attempts after 2 minutes
+    const timeout = setTimeout(() => {
+      setRefreshAttempts(0);
+    }, 120000);
+    
+    return () => clearTimeout(timeout);
+  }, [session, user, safeRefreshData, refreshSession]);
 
   // Handle unauthenticated users
   if (!session || !user) {

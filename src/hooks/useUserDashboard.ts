@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/providers/AuthProvider";
@@ -32,6 +32,7 @@ export const useUserDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [lastFetchTime, setLastFetchTime] = useState<number>(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const initialLoadDone = useRef(false);
   const [stats, setStats] = useState<DashboardStats>({
     totalCars: 0,
     totalBookings: 0,
@@ -41,28 +42,32 @@ export const useUserDashboard = () => {
   
   const fetchUserCars = useCallback(async () => {
     try {
-      // Don't refresh if we just did within the last 30 seconds (increased from 10 to prevent excessive refreshes)
+      // Prevent excessive refreshes
       const now = Date.now();
-      if (now - lastFetchTime < 30000 && lastFetchTime > 0) {
+      if (now - lastFetchTime < 60000 && lastFetchTime > 0 && initialLoadDone.current) {
         return;
       }
-      
-      setIsLoading(true);
-      setIsRefreshing(true);
-      setLastFetchTime(now);
       
       if (!user?.id || !session) {
-        setIsLoading(false);
-        setIsRefreshing(false);
         return;
       }
+
+      // Only show loading on first load, not refreshes
+      if (!initialLoadDone.current) {
+        setIsLoading(true);
+      }
+      
+      setIsRefreshing(true);
+      setLastFetchTime(now);
       
       // Add timeout to ensure we don't get stuck in loading
       const timeoutId = setTimeout(() => {
         setIsLoading(false);
         setIsRefreshing(false);
-      }, 10000);
+        initialLoadDone.current = true;
+      }, 8000);
       
+      // Get cars from database
       const { data, error } = await supabase
         .from('cars')
         .select('*')
@@ -78,16 +83,14 @@ export const useUserDashboard = () => {
           description: 'Could not fetch your car listings',
           variant: 'destructive',
         });
-        setIsLoading(false);
-        setIsRefreshing(false);
-        return;
-      }
-      
-      if (data) {
-        console.log('User cars:', data);
+      } else if (data) {
+        console.log('User cars fetched successfully:', data);
         setCars(data);
         setStats(prev => ({...prev, totalCars: data.length}));
       }
+      
+      initialLoadDone.current = true;
+      
     } catch (error: any) {
       console.error('Error in fetchUserCars:', error);
     } finally {
@@ -96,17 +99,16 @@ export const useUserDashboard = () => {
     }
   }, [user, session, toast, lastFetchTime]);
   
-  // Modified fetchUserStats to add protection against excessive calls
   const fetchUserStats = useCallback(async () => {
     try {
       // Don't proceed if we don't have user, session, or cars
-      if (!user?.id || !session || cars.length === 0) {
+      if (!user?.id || !session || cars.length === 0 || !initialLoadDone.current) {
         return;
       }
       
-      // Don't fetch stats if we just did recently
+      // Don't fetch stats too frequently
       const now = Date.now();
-      if (now - lastFetchTime < 30000 && lastFetchTime > 0) {
+      if (now - lastFetchTime < 60000 && lastFetchTime > 0) {
         return;
       }
       
@@ -163,22 +165,22 @@ export const useUserDashboard = () => {
     }
   }, [fetchUserCars, fetchUserStats, isRefreshing, cars.length]);
   
-  // Modify initial data load with more controlled frequency
+  // Initial data load
   useEffect(() => {
     let isMounted = true;
     
-    if (user?.id && session && !isRefreshing) {
+    if (user?.id && session && !initialLoadDone.current) {
       fetchUserCars();
     }
     
     return () => {
       isMounted = false;
     };
-  }, [user, session, fetchUserCars, isRefreshing]);
+  }, [user, session, fetchUserCars]);
   
-  // Fetch stats only after cars are loaded and not too frequently
+  // Fetch stats once cars are loaded
   useEffect(() => {
-    if (user?.id && session && cars.length > 0 && !isRefreshing) {
+    if (user?.id && session && cars.length > 0 && initialLoadDone.current && !isRefreshing) {
       fetchUserStats();
     }
   }, [user, session, cars.length, fetchUserStats, isRefreshing]);

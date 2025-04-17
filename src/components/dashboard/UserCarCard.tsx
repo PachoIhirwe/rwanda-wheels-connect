@@ -1,9 +1,10 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 interface UserCar {
   id: string;
@@ -26,6 +27,33 @@ interface UserCarCardProps {
 
 const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
   const { toast } = useToast();
+  const [localCarStatus, setLocalCarStatus] = useState<boolean | null>(car.available);
+  
+  // Ensure we have the latest car status from the database
+  useEffect(() => {
+    const syncCarStatus = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('cars')
+          .select('available')
+          .eq('id', car.id)
+          .single();
+        
+        if (!error && data) {
+          setLocalCarStatus(data.available);
+        }
+      } catch (error) {
+        console.error("Error fetching latest car status:", error);
+      }
+    };
+    
+    syncCarStatus();
+  }, [car.id]);
+  
+  // Update local state when car prop changes
+  useEffect(() => {
+    setLocalCarStatus(car.available);
+  }, [car.available]);
   
   const getStatusBadge = (available: boolean | null) => {
     if (available === null) {
@@ -63,7 +91,7 @@ const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
           alt={`${car.make} ${car.model}`} 
           className="w-full h-full object-cover"
         />
-        {getStatusBadge(car.available)}
+        {getStatusBadge(localCarStatus)}
       </div>
       <CardHeader>
         <CardTitle>{car.make} {car.model} {car.year}</CardTitle>
@@ -80,7 +108,7 @@ const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
             <p>{new Date(car.updated_at).toLocaleDateString()}</p>
           </div>
         </div>
-        {car.available === false && car.rejection_note && (
+        {localCarStatus === false && car.rejection_note && (
           <div className="mt-2 p-3 bg-red-50 rounded-md border border-red-100">
             <p className="text-sm font-medium text-red-700 mb-1">Rejection Reason:</p>
             <p className="text-sm text-red-600">{car.rejection_note}</p>

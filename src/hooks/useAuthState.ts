@@ -87,10 +87,7 @@ export const useAuthState = (): AuthState & {
       setLoading(true);
       
       try {
-        // Initial session check
-        await refreshSession();
-        
-        // Set up auth state change listener
+        // Set up auth state change listener first to catch any changes during initialization
         const { data: authListener } = supabase.auth.onAuthStateChange(
           async (event, currentSession) => {
             console.log("Auth state changed:", event);
@@ -101,7 +98,7 @@ export const useAuthState = (): AuthState & {
               
               // Defer additional operations to avoid deadlocks
               setTimeout(async () => {
-                if (event === 'SIGNED_IN' && currentSession?.user) {
+                if (currentSession?.user) {
                   const userId = currentSession.user.id;
                   
                   // Check if user is admin
@@ -143,6 +140,9 @@ export const useAuthState = (): AuthState & {
             }
           }
         );
+        
+        // Then do initial session check
+        await refreshSession();
         
         return () => {
           authListener.subscription.unsubscribe();
