@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { User, Session } from "@supabase/supabase-js";
-import { useToast } from "@/components/ui/use-toast";
+import { useToast } from "@/hooks/use-toast";
 
 interface AuthContextProps {
   user: User | null;
@@ -19,6 +19,7 @@ interface AuthContextProps {
   signOut: () => Promise<void>;
   isVerified: boolean;
   refreshSession: () => Promise<void>;
+  isLoading: boolean; // Added this missing property
 }
 
 const AuthContext = createContext<AuthContextProps>({
@@ -30,6 +31,7 @@ const AuthContext = createContext<AuthContextProps>({
   signOut: async () => {},
   isVerified: false,
   refreshSession: async () => {},
+  isLoading: true, // Added default value
 });
 
 export const useAuth = () => {
@@ -185,7 +187,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         toast({
           title: "Email Not Confirmed",
           description: "Please check your inbox and confirm your email before logging in.",
-          variant: "warning",
+          variant: "default", // Changed from "warning" to "default"
         });
       }
       
@@ -213,6 +215,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         signOut,
         isVerified,
         refreshSession,
+        isLoading: loading, // Expose the loading state
       }}
     >
       {!loading && children}
