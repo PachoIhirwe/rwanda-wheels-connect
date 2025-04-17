@@ -26,7 +26,6 @@ export const approveRejectCar = async (
       updateData.rejection_note = null;
     }
     
-    // Debug the update operation
     console.log(`Updating car ${id} with data:`, JSON.stringify(updateData));
     
     // Perform the update
@@ -41,10 +40,8 @@ export const approveRejectCar = async (
       throw error;
     }
     
-    // Log the successful response
     console.log(`Car ${approve ? 'approval' : 'rejection'} response:`, data);
     
-    // Return the updated data
     return data;
   } catch (error) {
     console.error(`Exception during car ${approve ? 'approval' : 'rejection'}:`, error);

@@ -71,7 +71,7 @@ export const useCarListings = () => {
   // Initial data load - ONLY ONCE on mount
   useEffect(() => {
     refreshListings();
-  }, [refreshListings]);
+  }, []);
   
   // Handler for approving or rejecting a car listing
   const handleApproveReject = async (id: string, approve: boolean) => {
@@ -126,7 +126,7 @@ export const useCarListings = () => {
     } catch (error) {
       console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
       
-      // Revert the local state change since the API call failed
+      // Show error toast
       toast({
         title: "Error",
         description: `Failed to ${approve ? 'approve' : 'reject'} the car listing.`,
