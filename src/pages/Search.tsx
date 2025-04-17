@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { MapPin, Calendar, Filter } from "lucide-react";
 import { format, parse } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 
 const getLocationName = (code: string) => {
   const locations: Record<string, string> = {
@@ -34,14 +35,39 @@ const Search = () => {
     : null;
     
   useEffect(() => {
-    // Simulate loading data
-    setIsLoading(true);
+    const fetchCars = async () => {
+      setIsLoading(true);
+      try {
+        // If no location is selected, show no results
+        if (!location) {
+          setFilteredCars([]);
+          return;
+        }
+        
+        let query = supabase
+          .from('cars')
+          .select('*')
+          .eq('available', true) // Only show approved cars
+          .eq('location', location);
+        
+        const { data, error } = await query;
+        
+        if (error) {
+          console.error('Error fetching cars:', error);
+          setFilteredCars([]);
+        } else {
+          console.log('Fetched cars:', data);
+          setFilteredCars(data || []);
+        }
+      } catch (error) {
+        console.error('Error in fetchCars:', error);
+        setFilteredCars([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
     
-    // In a real implementation, this would fetch from an API
-    setTimeout(() => {
-      setFilteredCars([]);
-      setIsLoading(false);
-    }, 500);
+    fetchCars();
   }, [location, fromDate, toDate]);
 
   return (

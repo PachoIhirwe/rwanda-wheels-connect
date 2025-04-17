@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import UserDashboardLayout from "@/components/layout/UserDashboardLayout";
@@ -95,7 +96,7 @@ const UserDashboard = () => {
       const { data: bookingsData, error: bookingsError } = await supabase
         .from('bookings')
         .select('*')
-        .eq('cars.owner_id', user?.id);
+        .eq('car_id', 'cars.owner_id');
         
       if (bookingsError) {
         console.error('Error fetching booking stats:', bookingsError);

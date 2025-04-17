@@ -5,15 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Car } from "lucide-react";
 
 interface Car {
-  id: number;
-  title: string;
+  id: string;
+  title?: string;
   location: string;
-  price: number;
-  image?: string;
+  price?: number;
+  price_per_day?: number;
+  image_url?: string;
   rating?: number;
   year?: number;
   seats?: number;
   featured?: boolean;
+  make?: string;
+  model?: string;
 }
 
 interface CarGridProps {
@@ -35,7 +38,20 @@ const CarGrid = ({
     setVisibleCars(prevState => prevState + 8);
   };
   
-  const displayedCars = cars.slice(0, visibleCars);
+  // Transform the cars to match the expected format for CarCard
+  const processedCars = cars.map(car => ({
+    id: car.id,
+    title: car.title || `${car.make || ''} ${car.model || ''}`.trim(),
+    location: car.location,
+    price: car.price || car.price_per_day || 0,
+    image: car.image_url,
+    rating: car.rating,
+    year: car.year,
+    seats: car.seats,
+    featured: car.featured
+  }));
+  
+  const displayedCars = processedCars.slice(0, visibleCars);
   
   if (cars.length === 0) {
     return (
@@ -73,7 +89,7 @@ const CarGrid = ({
         ))}
       </div>
       
-      {showMoreButton && visibleCars < cars.length && (
+      {showMoreButton && visibleCars < processedCars.length && (
         <div className="flex justify-center mt-8">
           <Button onClick={loadMore}>Show More Cars</Button>
         </div>

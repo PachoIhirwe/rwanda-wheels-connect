@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { CarListing, BookingRequest, Profile } from "@/types/admin";
 
@@ -7,7 +7,7 @@ export function useCarApprovals() {
   const [pendingCars, setPendingCars] = useState<CarListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchPendingCars = async () => {
+  const fetchPendingCars = useCallback(async () => {
     setIsLoading(true);
     console.log("Fetching pending cars...");
     try {
@@ -62,7 +62,7 @@ export function useCarApprovals() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   return { pendingCars, isLoading, fetchPendingCars };
 }
@@ -71,7 +71,7 @@ export function useBookingApprovals() {
   const [pendingBookings, setPendingBookings] = useState<BookingRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchPendingBookings = async () => {
+  const fetchPendingBookings = useCallback(async () => {
     setIsLoading(true);
     console.log("Fetching pending bookings...");
     try {
@@ -135,7 +135,7 @@ export function useBookingApprovals() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   return { pendingBookings, isLoading, fetchPendingBookings };
 }

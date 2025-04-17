@@ -1,3 +1,4 @@
+
 import { supabase } from "@/integrations/supabase/client";
 import { CarListingFormValues } from "@/components/car-listing/CarDetailsStep";
 import { v4 as uuidv4 } from "uuid";
