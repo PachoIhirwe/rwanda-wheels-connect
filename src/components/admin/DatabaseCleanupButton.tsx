@@ -43,6 +43,11 @@ const DatabaseCleanupButton = () => {
       
       // Close the dialog
       setIsOpen(false);
+      
+      // Reload the page to reflect changes
+      setTimeout(() => {
+        window.location.reload();
+      }, 1500);
     } catch (error: any) {
       console.error("Error cleaning database:", error);
       toast({

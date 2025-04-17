@@ -48,10 +48,18 @@ const AdminLogin = () => {
       
       console.log("Login successful, checking admin status...");
       
-      // Update user metadata to ensure admin flag is set
+      // Update admin metadata flags
       await supabase.auth.updateUser({
         data: { is_admin: true }
       });
+      
+      await supabase.auth.admin.updateUserById(
+        data.session.user.id,
+        { 
+          user_metadata: { ...data.session.user.user_metadata, is_admin: true },
+          app_metadata: { is_admin: true }
+        }
+      ).catch(err => console.log("Admin update error (can be ignored):", err));
       
       // Check if admin using the edge function
       const response = await supabase.functions.invoke('is-admin', {

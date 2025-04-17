@@ -73,7 +73,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           // Only show toast for explicit sign in/out actions, not on page refresh or initial load
           // And only after initial load is complete
           if (initialLoadComplete) {
-            if (event === 'SIGNED_IN' && document.referrer) {
+            if (event === 'SIGNED_IN') {
               toast({
                 title: 'Signed in successfully',
                 description: `Welcome${newSession?.user?.email ? ` ${newSession.user.email}` : ''}!`,

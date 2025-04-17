@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,12 +18,43 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { supabase } from "@/integrations/supabase/client";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [userType, setUserType] = useState<string | null>(null);
   const isMobile = useIsMobile();
   const { toast } = useToast();
   const { user, signOut } = useAuth();
+  
+  useEffect(() => {
+    const fetchUserType = async () => {
+      if (user) {
+        try {
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('user_type')
+            .eq('id', user.id)
+            .single();
+          
+          if (error) {
+            console.error("Error fetching user type:", error);
+            return;
+          }
+          
+          if (data) {
+            setUserType(data.user_type);
+          }
+        } catch (error) {
+          console.error("Failed to fetch user type:", error);
+        }
+      } else {
+        setUserType(null);
+      }
+    };
+    
+    fetchUserType();
+  }, [user]);
   
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
@@ -61,6 +92,12 @@ const Header = () => {
     return "U";
   };
 
+  // Show list car option only for car owners
+  const shouldShowListCar = userType === 'owner' || user?.user_metadata?.is_admin === true;
+  
+  // Show find car option only for renters
+  const shouldShowHowItWorks = userType === 'renter' || !userType || user?.user_metadata?.is_admin === true;
+
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background glass-effect">
       <div className="container flex h-16 items-center justify-between">
@@ -85,12 +122,18 @@ const Header = () => {
         )}
         
         <nav className="hidden md:flex items-center gap-4">
-          <Button variant="ghost" asChild>
-            <Link to="/list-your-car">List Your Car</Link>
-          </Button>
-          <Button variant="ghost" asChild>
-            <Link to="/how-it-works">How It Works</Link>
-          </Button>
+          {shouldShowListCar && (
+            <Button variant="ghost" asChild>
+              <Link to="/list-your-car">List Your Car</Link>
+            </Button>
+          )}
+          
+          {shouldShowHowItWorks && (
+            <Button variant="ghost" asChild>
+              <Link to="/how-it-works">How It Works</Link>
+            </Button>
+          )}
+          
           <Button variant="ghost" asChild>
             <Link to="/ai-assistant">
               <Bot className="mr-2 h-4 w-4" />
@@ -111,13 +154,13 @@ const Header = () => {
                 <DropdownMenuLabel>My Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link to="/profile" className="cursor-pointer w-full">
+                  <Link to="/user/profile" className="cursor-pointer w-full">
                     <UserCircle className="mr-2 h-4 w-4" />
                     Profile
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link to="/dashboard" className="cursor-pointer w-full">
+                  <Link to="/user/dashboard" className="cursor-pointer w-full">
                     <Car className="mr-2 h-4 w-4" />
                     Dashboard
                   </Link>
@@ -174,20 +217,26 @@ const Header = () => {
             </form>
             
             <div className="flex flex-col">
-              <Link 
-                to="/list-your-car" 
-                className="py-3 px-2 hover:bg-accent rounded-md"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                List Your Car
-              </Link>
-              <Link 
-                to="/how-it-works" 
-                className="py-3 px-2 hover:bg-accent rounded-md"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                How It Works
-              </Link>
+              {shouldShowListCar && (
+                <Link 
+                  to="/list-your-car" 
+                  className="py-3 px-2 hover:bg-accent rounded-md"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  List Your Car
+                </Link>
+              )}
+              
+              {shouldShowHowItWorks && (
+                <Link 
+                  to="/how-it-works" 
+                  className="py-3 px-2 hover:bg-accent rounded-md"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  How It Works
+                </Link>
+              )}
+              
               <Link 
                 to="/ai-assistant" 
                 className="py-3 px-2 hover:bg-accent rounded-md flex items-center"
@@ -200,7 +249,7 @@ const Header = () => {
               {user ? (
                 <>
                   <Link 
-                    to="/profile"
+                    to="/user/profile"
                     className="py-3 px-2 hover:bg-accent rounded-md flex items-center"
                     onClick={() => setIsMenuOpen(false)}
                   >
@@ -208,7 +257,7 @@ const Header = () => {
                     Profile
                   </Link>
                   <Link 
-                    to="/dashboard"
+                    to="/user/dashboard"
                     className="py-3 px-2 hover:bg-accent rounded-md flex items-center"
                     onClick={() => setIsMenuOpen(false)}
                   >

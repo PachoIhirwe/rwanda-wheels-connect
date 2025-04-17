@@ -35,8 +35,18 @@ serve(async (req) => {
       throw new Error('Not authenticated')
     }
 
-    // Check if the user is the admin
-    if (user.email !== 'info@rwandawheels.com') {
+    // Check if the user is admin by using the is-admin function
+    console.log("Running clean database as:", user.email);
+    
+    // Use the service role key to verify admin access
+    const { data: adminCheck } = await supabaseClient.functions.invoke('is-admin', {
+      body: {},
+      headers: {
+        Authorization: req.headers.get('Authorization')!
+      }
+    });
+    
+    if (!adminCheck?.isAdmin) {
       throw new Error('Admin privileges required')
     }
 
@@ -86,16 +96,27 @@ serve(async (req) => {
     if (usersError) {
       console.error("Error listing users:", usersError)
     } else {
-      for (const user of usersData.users) {
-        if (user.email !== 'info@rwandawheels.com') {
+      for (const userToDelete of usersData.users) {
+        if (userToDelete.email !== 'info@rwandawheels.com') {
           const { error: deleteUserError } = await supabaseClient.auth.admin
-            .deleteUser(user.id)
+            .deleteUser(userToDelete.id)
             
           if (deleteUserError) {
-            console.error(`Error deleting user ${user.id}:`, deleteUserError)
+            console.error(`Error deleting user ${userToDelete.id}:`, deleteUserError)
           } else {
-            console.log(`User ${user.id} deleted`)
+            console.log(`User ${userToDelete.id} deleted`)
           }
+        } else {
+          // Update admin privileges for the main admin user
+          await supabaseClient.auth.admin.updateUserById(
+            userToDelete.id, 
+            {
+              user_metadata: { is_admin: true },
+              app_metadata: { is_admin: true },
+              email_confirm: true
+            }
+          );
+          console.log("Admin privileges reset for:", userToDelete.email);
         }
       }
     }

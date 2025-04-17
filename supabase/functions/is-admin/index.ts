@@ -25,7 +25,7 @@ serve(async (req) => {
     // Create a Supabase client with the Auth context
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
       {
         global: {
           headers: { Authorization: authHeader },
@@ -78,7 +78,10 @@ serve(async (req) => {
       try {
         await supabaseClient.auth.admin.updateUserById(
           user.id,
-          { user_metadata: { ...user.user_metadata, is_admin: true } }
+          { 
+            user_metadata: { ...user.user_metadata, is_admin: true },
+            app_metadata: { is_admin: true }
+          }
         );
         console.log(`Updated user ${user.email} metadata with admin flag`);
       } catch (updateError) {

@@ -15,11 +15,27 @@ export const uploadCarImages = async (
   carId: string,
   images: File[]
 ): Promise<string[]> => {
+  // Check if car-images bucket exists, if not create it
+  const { data: buckets } = await supabase.storage.listBuckets();
+  const bucketExists = buckets?.find(bucket => bucket.name === 'car-images');
+  
+  if (!bucketExists) {
+    try {
+      await supabase.storage.createBucket('car-images', {
+        public: true
+      });
+      console.log("Created car-images bucket");
+    } catch (error) {
+      console.error("Error creating car-images bucket:", error);
+      // Continue anyway, as this might be a permissions issue
+    }
+  }
+  
   const uploadPromises = images.map(async (image) => {
     const fileExt = image.name.split('.').pop();
     const fileName = `${carId}/${uuidv4()}.${fileExt}`;
     
-    const { error: uploadError } = await supabase.storage
+    const { error: uploadError, data } = await supabase.storage
       .from('car-images')
       .upload(fileName, image);
       

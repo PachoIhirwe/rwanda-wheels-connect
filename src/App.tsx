@@ -37,7 +37,8 @@ function App() {
               is_admin: true
             },
             app_metadata: {
-              is_admin: true
+              is_admin: true,
+              role: 'admin'
             },
             email_confirm: true
           });
@@ -69,6 +70,18 @@ function App() {
           const { error: updateError } = await supabase.auth.updateUser({
             data: { is_admin: true }
           });
+          
+          // Also try using admin API to update app_metadata
+          try {
+            await supabase.auth.admin.updateUserById(
+              signInData.user.id,
+              {
+                app_metadata: { is_admin: true, role: 'admin' }
+              }
+            );
+          } catch (error) {
+            console.error("Failed to update app_metadata:", error);
+          }
           
           if (updateError) {
             console.error("Error updating admin metadata:", updateError);
