@@ -1,13 +1,14 @@
 
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useLocation, Navigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { 
   Car, User, CreditCard, CalendarDays, Settings, LogOut,
-  Menu, X
+  Menu, X, PlusCircle
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useAuth } from '@/providers/AuthProvider';
 
 interface UserDashboardLayoutProps {
   children: React.ReactNode;
@@ -17,6 +18,12 @@ const UserDashboardLayout = ({ children }: UserDashboardLayoutProps) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
   const isMobile = useIsMobile();
+  const { user, userType, signOut } = useAuth();
+  
+  // Redirect if not authenticated
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
   
   const navItems = [
     {
@@ -96,6 +103,19 @@ const UserDashboardLayout = ({ children }: UserDashboardLayoutProps) => {
                 {item.title}
               </Link>
             ))}
+            
+            <div className="pt-4">
+              <Button
+                variant="outline"
+                className="w-full justify-start gap-2"
+                asChild
+              >
+                <Link to="/list-your-car">
+                  <PlusCircle className="h-4 w-4" />
+                  Add New Car
+                </Link>
+              </Button>
+            </div>
           </nav>
         </div>
         
@@ -103,12 +123,10 @@ const UserDashboardLayout = ({ children }: UserDashboardLayoutProps) => {
           <Button
             variant="outline"
             className="w-full justify-start gap-2"
-            asChild
+            onClick={signOut}
           >
-            <Link to="/">
-              <LogOut className="h-4 w-4" />
-              Log out
-            </Link>
+            <LogOut className="h-4 w-4" />
+            Log out
           </Button>
         </div>
       </aside>

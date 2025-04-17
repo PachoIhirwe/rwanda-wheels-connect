@@ -10,6 +10,9 @@ import Search from "@/pages/Search";
 import ListYourCar from "@/pages/ListYourCar";
 import UserDashboard from "@/pages/UserDashboard";
 import UserProfile from "@/pages/UserProfile";
+import UserBookings from "@/pages/UserBookings";
+import UserPayments from "@/pages/UserPayments";
+import UserSettings from "@/pages/UserSettings";
 import AdminDashboard from "@/pages/AdminDashboard";
 import HowItWorks from "@/pages/HowItWorks";
 import AiAssistant from "@/pages/AiAssistant";
@@ -134,10 +137,17 @@ function App() {
             <Route path="/car/:id" element={<CarDetails />} />
             <Route path="/search" element={<Search />} />
             <Route path="/list-your-car" element={<ListYourCar />} />
-            <Route path="/user">
-              <Route path="dashboard" element={<UserDashboard />} />
+            <Route path="/dashboard">
+              <Route index element={<UserDashboard />} />
+              <Route path="bookings" element={<UserBookings />} />
+              <Route path="payments" element={<UserPayments />} />
               <Route path="profile" element={<UserProfile />} />
-              <Route index element={<Navigate to="/user/dashboard" replace />} />
+              <Route path="settings" element={<UserSettings />} />
+            </Route>
+            <Route path="/user">
+              <Route path="dashboard" element={<Navigate to="/dashboard" replace />} />
+              <Route path="profile" element={<Navigate to="/dashboard/profile" replace />} />
+              <Route index element={<Navigate to="/dashboard" replace />} />
             </Route>
             <Route path="/how-it-works" element={<HowItWorks />} />
             <Route path="/ai-assistant" element={<AiAssistant />} />

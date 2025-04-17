@@ -119,14 +119,25 @@ export const saveCarListing = async (
     throw new Error(`Error creating car listing: ${carError?.message || 'Unknown error'}`);
   }
   
-  // 2. Upload images
   try {
+    // 2. Update user profile to mark them as a car owner
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .update({ user_type: 'owner' })
+      .eq('id', session.user.id);
+      
+    if (profileError) {
+      console.error('Error updating user profile:', profileError);
+      // Continue anyway, as this is not critical
+    }
+    
+    // 3. Upload images
     const imageUrls = await uploadCarImages(carRecord.id, images);
     
-    // 3. Save image references
+    // 4. Save image references
     await saveCarImages(carRecord.id, imageUrls);
     
-    // Set the first image as the car's main image
+    // 5. Set the first image as the car's main image
     if (imageUrls.length > 0) {
       const { error: updateError } = await supabase
         .from('cars')
