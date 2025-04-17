@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -23,11 +23,24 @@ export const useAuthState = (): AuthState & {
   const [isVerified, setIsVerified] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const refreshSession = async () => {
-    const { data, error } = await supabase.auth.getSession();
-    if (error) {
-      console.error("Error refreshing session:", error);
-    } else {
+  const refreshSession = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      
+      if (error) {
+        console.error("Error refreshing session:", error);
+        return;
+      }
+      
+      if (!data.session) {
+        console.log("No active session found");
+        setSession(null);
+        setUser(null);
+        setUserType(null);
+        setIsVerified(false);
+        return;
+      }
+      
       setSession(data.session);
       setUser(data.session?.user ?? null);
       
@@ -64,65 +77,83 @@ export const useAuthState = (): AuthState & {
           console.error("Error setting user type:", error);
         }
       }
+    } catch (error) {
+      console.error("Unexpected error in refreshSession:", error);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    // Initial session check
-    refreshSession();
-    
-    // Set up auth state change listener
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, currentSession) => {
-        console.log("Auth state changed:", event);
-        setSession(currentSession);
-        setUser(currentSession?.user ?? null);
+    const initAuth = async () => {
+      setLoading(true);
+      
+      try {
+        // Initial session check
+        await refreshSession();
         
-        if (event === 'SIGNED_IN' && currentSession?.user) {
-          const userId = currentSession.user.id;
-          
-          // Check if user is admin
-          try {
-            const { data: isAdmin } = await supabase.rpc('is_admin');
-            if (isAdmin) {
-              setUserType('admin');
-              setIsVerified(true);
-              return;
-            }
-          } catch (error) {
-            console.error("Error checking admin status:", error);
-          }
-          
-          // Get user type from profiles table
-          try {
-            const { data: profileData, error: profileError } = await supabase
-              .from('profiles')
-              .select('user_type, id_verified')
-              .eq('id', userId)
-              .single();
+        // Set up auth state change listener
+        const { data: authListener } = supabase.auth.onAuthStateChange(
+          async (event, currentSession) => {
+            console.log("Auth state changed:", event);
+            
+            if (currentSession) {
+              setSession(currentSession);
+              setUser(currentSession.user);
               
-            if (profileError) {
-              console.error("Error fetching user profile:", profileError);
-            } else if (profileData) {
-              setUserType(profileData.user_type as any || 'renter');
-              setIsVerified(profileData.id_verified || false);
+              // Defer additional operations to avoid deadlocks
+              setTimeout(async () => {
+                if (event === 'SIGNED_IN' && currentSession?.user) {
+                  const userId = currentSession.user.id;
+                  
+                  // Check if user is admin
+                  try {
+                    const { data: isAdmin } = await supabase.rpc('is_admin');
+                    if (isAdmin) {
+                      setUserType('admin');
+                      setIsVerified(true);
+                      return;
+                    }
+                  } catch (error) {
+                    console.error("Error checking admin status:", error);
+                  }
+                  
+                  // Get user type from profiles table
+                  try {
+                    const { data: profileData, error: profileError } = await supabase
+                      .from('profiles')
+                      .select('user_type, id_verified')
+                      .eq('id', userId)
+                      .single();
+                      
+                    if (profileError) {
+                      console.error("Error fetching user profile:", profileError);
+                    } else if (profileData) {
+                      setUserType(profileData.user_type as any || 'renter');
+                      setIsVerified(profileData.id_verified || false);
+                    }
+                  } catch (error) {
+                    console.error("Error setting user type:", error);
+                  }
+                }
+              }, 0);
+            } else if (event === 'SIGNED_OUT') {
+              setUser(null);
+              setSession(null);
+              setUserType(null);
+              setIsVerified(false);
             }
-          } catch (error) {
-            console.error("Error setting user type:", error);
           }
-        } else if (event === 'SIGNED_OUT') {
-          setUserType(null);
-          setIsVerified(false);
-        }
+        );
+        
+        return () => {
+          authListener.subscription.unsubscribe();
+        };
+      } finally {
+        setLoading(false);
       }
-    );
-    
-    setLoading(false);
-    
-    return () => {
-      authListener.subscription.unsubscribe();
     };
-  }, []);
+    
+    initAuth();
+  }, [refreshSession]);
 
   return {
     user,

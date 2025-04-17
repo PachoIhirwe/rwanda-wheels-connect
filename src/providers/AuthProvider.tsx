@@ -1,5 +1,5 @@
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { useAuthState } from "@/hooks/useAuthState";
 import { useAuthMethods } from "@/hooks/useAuthMethods";
@@ -49,6 +49,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   } = useAuthState();
   
   const { signUp, signIn, signOut } = useAuthMethods();
+
+  // Add this effect to persist auth state across page refreshes
+  useEffect(() => {
+    // Initial session check when the component mounts
+    refreshSession();
+    
+    // Set up interval to periodically refresh the session
+    const intervalId = setInterval(() => {
+      refreshSession();
+    }, 600000); // Refresh every 10 minutes
+    
+    return () => clearInterval(intervalId);
+  }, [refreshSession]);
 
   return (
     <AuthContext.Provider

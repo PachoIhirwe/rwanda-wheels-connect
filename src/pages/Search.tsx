@@ -5,10 +5,11 @@ import Layout from "@/components/layout/Layout";
 import CarSearchForm from "@/components/car/CarSearchForm";
 import CarGrid from "@/components/car/CarGrid";
 import { Separator } from "@/components/ui/separator";
-import { MapPin, Calendar, Filter } from "lucide-react";
+import { MapPin, Calendar, Filter, Mail } from "lucide-react";
 import { format, parse } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { Loader2 } from "lucide-react";
 
 const getLocationName = (code: string) => {
   const locations: Record<string, string> = {
@@ -24,7 +25,9 @@ const getLocationName = (code: string) => {
 const Search = () => {
   const [searchParams] = useSearchParams();
   const [filteredCars, setFilteredCars] = useState<any[]>([]);
+  const [suggestedCars, setSuggestedCars] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSuggestionsLoading, setIsSuggestionsLoading] = useState(false);
   
   const location = searchParams.get('location') || '';
   const fromDate = searchParams.get('from') 
@@ -34,6 +37,7 @@ const Search = () => {
     ? parse(searchParams.get('to') || '', 'yyyy-MM-dd', new Date()) 
     : null;
     
+  // Fetch cars for the selected location
   useEffect(() => {
     const fetchCars = async () => {
       setIsLoading(true);
@@ -56,14 +60,45 @@ const Search = () => {
           console.error('Error fetching cars:', error);
           setFilteredCars([]);
         } else {
-          console.log('Fetched cars:', data);
+          console.log('Fetched cars for selected location:', data);
           setFilteredCars(data || []);
+          
+          // If no cars found in the selected location, fetch suggestions from other locations
+          if (!data || data.length === 0) {
+            fetchSuggestedCars();
+          }
         }
       } catch (error) {
         console.error('Error in fetchCars:', error);
         setFilteredCars([]);
       } finally {
         setIsLoading(false);
+      }
+    };
+    
+    // Fetch suggested cars from other locations if no cars found in selected location
+    const fetchSuggestedCars = async () => {
+      setIsSuggestionsLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('cars')
+          .select('*')
+          .eq('available', true) // Only show approved cars
+          .neq('location', location) // From other locations
+          .limit(4); // Just a few suggestions
+        
+        if (error) {
+          console.error('Error fetching suggested cars:', error);
+          setSuggestedCars([]);
+        } else {
+          console.log('Fetched suggested cars from other locations:', data);
+          setSuggestedCars(data || []);
+        }
+      } catch (error) {
+        console.error('Error in fetchSuggestedCars:', error);
+        setSuggestedCars([]);
+      } finally {
+        setIsSuggestionsLoading(false);
       }
     };
     
@@ -109,16 +144,38 @@ const Search = () => {
         
         {isLoading ? (
           <div className="text-center py-16">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
             <p className="text-muted-foreground">Loading cars...</p>
           </div>
         ) : filteredCars.length > 0 ? (
           <CarGrid cars={filteredCars} />
         ) : (
-          <div className="text-center py-16">
-            <p className="text-xl font-semibold mb-2">No cars found</p>
-            <p className="text-muted-foreground">
-              Try adjusting your search criteria or check back later.
-            </p>
+          <div className="space-y-8">
+            <div className="text-center py-10 bg-muted/20 rounded-lg border border-muted">
+              <p className="text-xl font-semibold mb-2">No cars available in {getLocationName(location)}</p>
+              <p className="text-muted-foreground mb-6">
+                We couldn't find any cars matching your search criteria in this location.
+              </p>
+              
+              <Button variant="outline" className="flex items-center gap-2 mx-auto" asChild>
+                <a href="mailto:info@rwandawheels.com">
+                  <Mail className="h-4 w-4" />
+                  Contact us at info@rwandawheels.com
+                </a>
+              </Button>
+            </div>
+            
+            {isSuggestionsLoading ? (
+              <div className="text-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-2" />
+                <p className="text-muted-foreground">Finding suggestions...</p>
+              </div>
+            ) : suggestedCars.length > 0 ? (
+              <div className="mt-12">
+                <h2 className="text-xl font-semibold mb-6">Cars available in other locations</h2>
+                <CarGrid cars={suggestedCars} />
+              </div>
+            ) : null}
           </div>
         )}
       </div>

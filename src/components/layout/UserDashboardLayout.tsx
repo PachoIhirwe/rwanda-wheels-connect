@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { Link, useLocation, Navigate } from 'react-router-dom';
+import { Link, useLocation, Navigate, useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { 
   Car, User, CreditCard, CalendarDays, Settings, LogOut,
@@ -9,6 +9,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/providers/AuthProvider';
+import { useToast } from '@/hooks/use-toast';
 
 interface UserDashboardLayoutProps {
   children: React.ReactNode;
@@ -17,13 +18,42 @@ interface UserDashboardLayoutProps {
 const UserDashboardLayout = ({ children }: UserDashboardLayoutProps) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { user, userType, signOut } = useAuth();
+  const { user, userType, signOut, session } = useAuth();
+  const { toast } = useToast();
   
-  // Redirect if not authenticated
-  if (!user) {
+  // Check authentication status on mount and refresh
+  useEffect(() => {
+    if (!user || !session) {
+      console.log("No active user session detected in UserDashboardLayout");
+    }
+  }, [user, session]);
+  
+  // If not authenticated, redirect to auth page
+  if (!user || !session) {
+    console.log("Redirecting from UserDashboardLayout to auth page");
     return <Navigate to="/auth" replace />;
   }
+  
+  // Handle sign out with proper navigation
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      toast({
+        title: "Signed out",
+        description: "You have been signed out successfully"
+      });
+      navigate("/", { replace: true });
+    } catch (error) {
+      console.error("Error signing out:", error);
+      toast({
+        title: "Error",
+        description: "Failed to sign out. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
   
   const navItems = [
     {
@@ -123,7 +153,7 @@ const UserDashboardLayout = ({ children }: UserDashboardLayoutProps) => {
           <Button
             variant="outline"
             className="w-full justify-start gap-2"
-            onClick={signOut}
+            onClick={handleSignOut}
           >
             <LogOut className="h-4 w-4" />
             Log out

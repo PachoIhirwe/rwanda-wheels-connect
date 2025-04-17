@@ -1,25 +1,55 @@
 
-import { Navigate } from "react-router-dom";
-import { useEffect } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useState, useCallback } from "react";
 import UserDashboardLayout from "@/components/layout/UserDashboardLayout";
 import UserDashboardStats from "@/components/dashboard/UserDashboardStats";
 import UserCarsGrid from "@/components/dashboard/UserCarsGrid";
 import { useUserDashboard } from "@/hooks/useUserDashboard";
 import { useAuth } from "@/providers/AuthProvider";
+import { useToast } from "@/hooks/use-toast";
 
 const UserDashboard = () => {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const { cars, isLoading, stats, refreshDashboardData } = useUserDashboard();
+  const [refreshAttempts, setRefreshAttempts] = useState(0);
+  const navigate = useNavigate();
+  const { toast } = useToast();
 
-  // Add effect to refresh data on component mount
-  useEffect(() => {
-    // Refresh data when component mounts
-    if (user) {
-      refreshDashboardData();
+  // Implement a controlled refresh function with error handling and rate limiting
+  const safeRefreshData = useCallback(async () => {
+    if (refreshAttempts > 3) {
+      toast({
+        title: "Warning",
+        description: "Having trouble refreshing data. Please try again later.",
+        variant: "warning",
+      });
+      return;
     }
-  }, [user, refreshDashboardData]); // Added refreshDashboardData to dependency array
+    
+    try {
+      await refreshDashboardData();
+    } catch (error) {
+      console.error("Error refreshing dashboard data:", error);
+      setRefreshAttempts(prev => prev + 1);
+    }
+  }, [refreshAttempts, refreshDashboardData, toast]);
+  
+  // Add effect to refresh data on component mount with proper session check
+  useEffect(() => {
+    if (session && user) {
+      safeRefreshData();
+      
+      // Reset refresh attempts after 1 minute
+      const timeout = setTimeout(() => {
+        setRefreshAttempts(0);
+      }, 60000);
+      
+      return () => clearTimeout(timeout);
+    }
+  }, [session, user, safeRefreshData]);
 
-  if (!user) {
+  // Handle unauthenticated users
+  if (!session || !user) {
     return <Navigate to="/auth" replace />;
   }
   
@@ -34,7 +64,11 @@ const UserDashboard = () => {
       
       {cars.length > 0 && <UserDashboardStats stats={stats} />}
       
-      <UserCarsGrid cars={cars} isLoading={isLoading} onRefresh={refreshDashboardData} />
+      <UserCarsGrid 
+        cars={cars} 
+        isLoading={isLoading} 
+        onRefresh={safeRefreshData} 
+      />
     </UserDashboardLayout>
   );
 };
