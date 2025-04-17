@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -65,10 +66,11 @@ export const useCarListings = () => {
           console.error("Error fetching owner details:", ownerError);
         }
         
+        // Fixed: Create profile object correctly without trying to access email
         const ownerProfile: Profile | null = ownerData ? {
           first_name: ownerData.first_name || '',
           last_name: ownerData.last_name || '',
-          email: ''
+          email: '' // Keep this as an empty string since it's required by the Profile type
         } : null;
         
         formattedListings.push({
