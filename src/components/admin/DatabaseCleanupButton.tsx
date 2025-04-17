@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -5,6 +6,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/providers/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { Trash2, Loader2 } from "lucide-react";
+
+type TableName = "agreement_records" | "bookings" | "car_images" | "cars" | "profiles";
 
 const DatabaseCleanupButton = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -29,7 +32,7 @@ const DatabaseCleanupButton = () => {
       
       // First, directly delete from each table to ensure immediate cleanup
       // This is a backup in case the function call fails
-      const tables = ['agreement_records', 'bookings', 'car_images', 'cars'];
+      const tables: TableName[] = ['agreement_records', 'bookings', 'car_images', 'cars'];
       
       for (const table of tables) {
         const { error } = await supabase
