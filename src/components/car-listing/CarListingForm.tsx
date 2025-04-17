@@ -84,6 +84,10 @@ export const CarListingForm = ({
     }
   };
 
+  const handleSubmit = () => {
+    form.handleSubmit(onSubmit)();
+  };
+
   return (
     <div className="max-w-3xl mx-auto">
       <div className="text-center mb-8">
@@ -167,7 +171,7 @@ export const CarListingForm = ({
           ) : (
             <Button
               type="button"
-              onClick={form.handleSubmit(onSubmit)}
+              onClick={handleSubmit}
               disabled={isSubmitting}
             >
               {isSubmitting ? (
