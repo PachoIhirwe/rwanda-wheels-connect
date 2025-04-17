@@ -16,6 +16,7 @@ const CarListingActions = ({
   handleApproveReject 
 }: CarListingActionsProps) => {
   const isProcessing = processingIds.includes(listing.id);
+  const isPending = listing.status === "pending" || listing.available === null;
   
   return (
     <div className="flex space-x-2">
@@ -30,7 +31,7 @@ const CarListingActions = ({
       </Button>
       
       {/* Only show approve/reject buttons for pending listings */}
-      {(listing.status === "pending" || listing.available === null) && (
+      {isPending && (
         <>
           <Button 
             variant="outline" 

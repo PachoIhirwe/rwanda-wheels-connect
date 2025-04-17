@@ -67,7 +67,6 @@ export const useCarListings = () => {
   // Initial data load - ONLY ONCE on mount
   useEffect(() => {
     refreshListings();
-    // Removed auto-refresh interval to prevent constant reloading
   }, [refreshListings]);
   
   // Handler for approving or rejecting a car listing
@@ -115,6 +114,12 @@ export const useCarListings = () => {
       
       // Close the rejection dialog if it's open
       setRejectionDialogOpen(false);
+      
+      // Refresh the listings after a successful operation but with a delay
+      setTimeout(() => {
+        refreshListings(false);
+      }, 1000);
+      
     } catch (error) {
       console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
       
