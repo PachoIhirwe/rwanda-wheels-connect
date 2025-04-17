@@ -40,7 +40,7 @@ const DatabaseCleanupButton = () => {
         body: { 
           preserveSession: true, 
           adminId: session.user.id,
-          completeReset: true // New flag for complete reset including all users except admin
+          completeReset: true // Flag for complete reset including all users except admin
         }
       });
       

@@ -231,10 +231,11 @@ serve(async (req) => {
         // For complete reset, delete all non-admin profiles
         try {
           const adminIdsParam = adminIds.map(id => `'${id}'`).join(',');
-          const deleteProfilesQuery = `
-            DELETE FROM public.profiles 
-            WHERE id NOT IN (${adminIdsParam})
-          `;
+          const deleteProfilesQuery = adminIdsParam.length > 0 ? 
+            `DELETE FROM public.profiles WHERE id NOT IN (${adminIdsParam})` :
+            `DELETE FROM public.profiles`;
+          
+          console.log("Executing profiles deletion query:", deleteProfilesQuery);
           
           const { error: deleteProfilesError } = await supabaseClient.rpc('execute_sql', { 
             sql_query: deleteProfilesQuery
@@ -244,15 +245,28 @@ serve(async (req) => {
             console.error("Error with RPC, falling back to direct delete for profiles:", deleteProfilesError);
             
             // Fallback approach - delete all non-admin profiles
-            const { error } = await supabaseClient
-              .from('profiles')
-              .delete()
-              .not('id', 'in', adminIds);
-              
-            if (error) {
-              console.error("Fallback delete also failed for profiles:", error);
+            if (adminIds.length > 0) {
+              const { error } = await supabaseClient
+                .from('profiles')
+                .delete()
+                .not('id', 'in', adminIds);
+                
+              if (error) {
+                console.error("Fallback delete also failed for profiles:", error);
+              } else {
+                console.log("Successfully deleted non-admin profiles using fallback method");
+              }
             } else {
-              console.log("Successfully deleted non-admin profiles using fallback method");
+              // Delete all profiles if no admins to preserve
+              const { error } = await supabaseClient
+                .from('profiles')
+                .delete();
+                
+              if (error) {
+                console.error("Fallback delete all profiles failed:", error);
+              } else {
+                console.log("Successfully deleted all profiles using fallback method");
+              }
             }
           } else {
             console.log("Successfully deleted non-admin profiles");
@@ -262,35 +276,39 @@ serve(async (req) => {
         }
         
         // Also attempt to delete actual users from auth schema (except admins)
-        // Note: This may require additional permissions and might not work in all environments
         try {
-          for (const adminId of adminIds) {
-            console.log(`Preserving admin user with ID: ${adminId}`);
+          console.log("Attempting to delete users from auth schema...");
+          
+          // Get all non-admin users from auth schema
+          const { data: users, error: usersError } = await supabaseClient.auth.admin.listUsers();
+          
+          if (usersError) {
+            console.error("Error listing users:", usersError);
+          } else if (users) {
+            console.log(`Found ${users.users.length} total users in auth schema`);
             
-            try {
-              // Get all non-admin users
-              const { data: users, error: usersError } = await supabaseClient.auth.admin.listUsers();
-              
-              if (usersError) {
-                console.error("Error listing users:", usersError);
+            // Delete each non-admin user from auth schema
+            for (const user of users.users) {
+              if (adminIds.includes(user.id)) {
+                console.log(`Preserving admin user: ${user.email} (${user.id})`);
                 continue;
               }
               
-              if (users && users.users) {
-                // Delete each non-admin user from auth schema
-                for (const user of users.users) {
-                  if (!adminIds.includes(user.id)) {
-                    try {
-                      await supabaseClient.auth.admin.deleteUser(user.id);
-                      console.log(`Deleted user ${user.id} from auth schema`);
-                    } catch (deleteError) {
-                      console.error(`Error deleting user ${user.id}:`, deleteError);
-                    }
-                  }
+              try {
+                console.log(`Deleting user: ${user.email} (${user.id})`);
+                const { error: deleteUserError } = await supabaseClient.auth.admin.deleteUser(user.id);
+                
+                if (deleteUserError) {
+                  console.error(`Error deleting user ${user.id}:`, deleteUserError);
+                } else {
+                  console.log(`Successfully deleted user ${user.id} from auth schema`);
                 }
+              } catch (deleteError) {
+                console.error(`Exception deleting user ${user.id}:`, deleteError);
               }
-            } catch (error) {
-              console.error("Error processing users:", error);
+              
+              // Add a small delay to avoid rate limiting
+              await new Promise(resolve => setTimeout(resolve, 100));
             }
           }
         } catch (authError) {
