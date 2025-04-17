@@ -33,11 +33,11 @@ export function useCarApprovals() {
         // Safely check if owner exists and is a valid object
         if (car.owner && 
             typeof car.owner === 'object') {
-          // Use optional chaining to safely access properties
+          // Create a new object with default empty strings for any missing properties
           owner = {
-            first_name: car.owner?.first_name || '',
-            last_name: car.owner?.last_name || '',
-            email: car.owner?.email || ''
+            first_name: car.owner.first_name ? car.owner.first_name : '',
+            last_name: car.owner.last_name ? car.owner.last_name : '',
+            email: car.owner.email ? car.owner.email : ''
           };
         }
           
@@ -95,11 +95,11 @@ export function useBookingApprovals() {
         // Safely check if renter exists and is a valid object
         if (booking.renter && 
             typeof booking.renter === 'object') {
-          // Use optional chaining to safely access properties
+          // Create a new object with default empty strings for any missing properties
           renter = {
-            first_name: booking.renter?.first_name || '',
-            last_name: booking.renter?.last_name || '',
-            email: booking.renter?.email || ''
+            first_name: booking.renter.first_name ? booking.renter.first_name : '',
+            last_name: booking.renter.last_name ? booking.renter.last_name : '',
+            email: booking.renter.email ? booking.renter.email : ''
           };
         }
           
