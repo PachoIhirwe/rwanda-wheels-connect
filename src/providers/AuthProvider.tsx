@@ -55,10 +55,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Initial session check when the component mounts
     refreshSession();
     
-    // Set up interval to periodically refresh the session
+    // Set up interval to periodically refresh the session - reduced frequency from 10 minutes to 15
     const intervalId = setInterval(() => {
       refreshSession();
-    }, 600000); // Refresh every 10 minutes
+    }, 900000); // Refresh every 15 minutes
     
     return () => clearInterval(intervalId);
   }, [refreshSession]);

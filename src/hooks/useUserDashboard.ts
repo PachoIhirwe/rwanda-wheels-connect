@@ -41,9 +41,9 @@ export const useUserDashboard = () => {
   
   const fetchUserCars = useCallback(async () => {
     try {
-      // Don't refresh if we just did within the last 10 seconds (prevents excessive refreshes)
+      // Don't refresh if we just did within the last 30 seconds (increased from 10 to prevent excessive refreshes)
       const now = Date.now();
-      if (now - lastFetchTime < 10000 && isRefreshing) {
+      if (now - lastFetchTime < 30000 && lastFetchTime > 0) {
         return;
       }
       
@@ -94,11 +94,19 @@ export const useUserDashboard = () => {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [user, session, toast, lastFetchTime, isRefreshing]);
+  }, [user, session, toast, lastFetchTime]);
   
+  // Modified fetchUserStats to add protection against excessive calls
   const fetchUserStats = useCallback(async () => {
     try {
+      // Don't proceed if we don't have user, session, or cars
       if (!user?.id || !session || cars.length === 0) {
+        return;
+      }
+      
+      // Don't fetch stats if we just did recently
+      const now = Date.now();
+      if (now - lastFetchTime < 30000 && lastFetchTime > 0) {
         return;
       }
       
@@ -142,29 +150,38 @@ export const useUserDashboard = () => {
     } catch (error: any) {
       console.error('Error in fetchUserStats:', error);
     }
-  }, [user, session, cars]);
+  }, [user, session, cars, lastFetchTime]);
   
-  // Add a function to manually refresh data with debounce
+  // Add a function to manually refresh data with better debounce
   const refreshDashboardData = useCallback(async () => {
     if (isRefreshing) return; // Prevent multiple simultaneous refreshes
     
     await fetchUserCars();
-    await fetchUserStats();
-  }, [fetchUserCars, fetchUserStats, isRefreshing]);
+    // Only fetch stats after cars are loaded
+    if (cars.length > 0) {
+      await fetchUserStats();
+    }
+  }, [fetchUserCars, fetchUserStats, isRefreshing, cars.length]);
   
-  // Initial data load
+  // Modify initial data load with more controlled frequency
   useEffect(() => {
-    if (user?.id && session) {
+    let isMounted = true;
+    
+    if (user?.id && session && !isRefreshing) {
       fetchUserCars();
     }
-  }, [user, session, fetchUserCars]);
+    
+    return () => {
+      isMounted = false;
+    };
+  }, [user, session, fetchUserCars, isRefreshing]);
   
-  // Fetch stats after cars are loaded
+  // Fetch stats only after cars are loaded and not too frequently
   useEffect(() => {
-    if (user?.id && session && cars.length > 0) {
+    if (user?.id && session && cars.length > 0 && !isRefreshing) {
       fetchUserStats();
     }
-  }, [user, session, cars.length, fetchUserStats]);
+  }, [user, session, cars.length, fetchUserStats, isRefreshing]);
   
   return {
     cars,

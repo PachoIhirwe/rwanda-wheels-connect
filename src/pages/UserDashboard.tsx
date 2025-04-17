@@ -12,11 +12,18 @@ const UserDashboard = () => {
   const { user, session } = useAuth();
   const { cars, isLoading, stats, refreshDashboardData } = useUserDashboard();
   const [refreshAttempts, setRefreshAttempts] = useState(0);
+  const [lastRefreshTime, setLastRefreshTime] = useState(0);
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Implement a controlled refresh function with error handling and rate limiting
+  // Implement a controlled refresh function with error handling, rate limiting and debouncing
   const safeRefreshData = useCallback(async () => {
+    // Prevent refreshing too frequently (30 second minimum between refreshes)
+    const now = Date.now();
+    if (now - lastRefreshTime < 30000 && lastRefreshTime > 0) {
+      return;
+    }
+    
     if (refreshAttempts > 3) {
       toast({
         title: "Warning",
@@ -26,27 +33,40 @@ const UserDashboard = () => {
       return;
     }
     
+    setLastRefreshTime(now);
+    
     try {
       await refreshDashboardData();
     } catch (error) {
       console.error("Error refreshing dashboard data:", error);
       setRefreshAttempts(prev => prev + 1);
     }
-  }, [refreshAttempts, refreshDashboardData, toast]);
+  }, [refreshAttempts, refreshDashboardData, toast, lastRefreshTime]);
   
   // Add effect to refresh data on component mount with proper session check
+  // Modify to reduce frequent refreshes
   useEffect(() => {
-    if (session && user) {
-      safeRefreshData();
+    let isMounted = true;
+    
+    if (session && user && isMounted) {
+      // Only refresh on initial load
+      if (lastRefreshTime === 0) {
+        safeRefreshData();
+      }
       
       // Reset refresh attempts after 1 minute
       const timeout = setTimeout(() => {
-        setRefreshAttempts(0);
+        if (isMounted) {
+          setRefreshAttempts(0);
+        }
       }, 60000);
       
-      return () => clearTimeout(timeout);
+      return () => {
+        isMounted = false;
+        clearTimeout(timeout);
+      };
     }
-  }, [session, user, safeRefreshData]);
+  }, [session, user, safeRefreshData, lastRefreshTime]);
 
   // Handle unauthenticated users
   if (!session || !user) {
