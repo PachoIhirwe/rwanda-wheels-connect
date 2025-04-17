@@ -1,4 +1,5 @@
 
+import { useState, useEffect } from "react";
 import UserDashboardLayout from "@/components/layout/UserDashboardLayout";
 import {
   Card,
@@ -16,30 +17,64 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import { useAuth } from "@/providers/AuthProvider";
+import { supabase } from "@/integrations/supabase/client";
+import { Loader2 } from "lucide-react";
+
+interface Payment {
+  id: string;
+  bookingId: string;
+  date: string;
+  amount: number;
+  method: string;
+  status: string;
+  description: string;
+}
 
 const UserPayments = () => {
-  // Mock payment data - would be replaced with real data from API
-  const [payments] = useState([
-    {
-      id: 1,
-      bookingId: 'BK-001',
-      date: '2023-04-15',
-      amount: 180000,
-      method: 'Mobile Money',
-      status: 'completed',
-      description: 'Toyota RAV4 rental payment'
-    },
-    {
-      id: 2,
-      bookingId: 'BK-002',
-      date: '2023-03-20',
-      amount: 180000,
-      method: 'Cash',
-      status: 'completed',
-      description: 'Toyota RAV4 rental payment'
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalEarnings: 0,
+    monthlyEarnings: 0,
+    pendingEarnings: 0
+  });
+  const { user } = useAuth();
+  
+  useEffect(() => {
+    if (user) {
+      fetchPaymentData();
     }
-  ]);
+  }, [user]);
+  
+  const fetchPaymentData = async () => {
+    setIsLoading(true);
+    try {
+      // In a real implementation, we would fetch actual payment data from the API
+      // For now, since the payments system is not fully implemented, we'll just set empty data
+      
+      // This is where you would normally fetch from the database:
+      // const { data, error } = await supabase
+      //   .from('payments')
+      //   .select('*')
+      //   .eq('owner_id', user.id);
+      
+      // For now, we'll just set empty payments
+      setPayments([]);
+      
+      // Set all stats to zero for now
+      setStats({
+        totalEarnings: 0,
+        monthlyEarnings: 0,
+        pendingEarnings: 0
+      });
+      
+    } catch (error) {
+      console.error('Error fetching payment data:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
   
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -71,7 +106,7 @@ const UserPayments = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">RWF 360,000</div>
+            <div className="text-2xl font-bold">RWF {stats.totalEarnings.toLocaleString()}</div>
           </CardContent>
         </Card>
         
@@ -82,7 +117,7 @@ const UserPayments = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">RWF 180,000</div>
+            <div className="text-2xl font-bold">RWF {stats.monthlyEarnings.toLocaleString()}</div>
           </CardContent>
         </Card>
         
@@ -93,7 +128,7 @@ const UserPayments = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">RWF 0</div>
+            <div className="text-2xl font-bold">RWF {stats.pendingEarnings.toLocaleString()}</div>
           </CardContent>
         </Card>
       </div>
@@ -106,7 +141,11 @@ const UserPayments = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {payments.length > 0 ? (
+          {isLoading ? (
+            <div className="flex justify-center p-8">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : payments.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
