@@ -26,7 +26,26 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Search, FileDown, User, Car } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { 
+  Loader2, 
+  Search, 
+  FileDown, 
+  User, 
+  Car, 
+  Trash2, 
+  AlertTriangle 
+} from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface UserProfile {
   id: string;
@@ -46,6 +65,10 @@ const UsersTab = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const { toast } = useToast();
   const [userType, setUserType] = useState<'all' | 'owner' | 'renter'>('all');
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
 
   useEffect(() => {
     fetchUsers();
@@ -187,6 +210,73 @@ const UsersTab = () => {
     }
   };
 
+  const toggleSelectUser = (userId: string) => {
+    setSelectedUsers(prev => 
+      prev.includes(userId) 
+        ? prev.filter(id => id !== userId) 
+        : [...prev, userId]
+    );
+  };
+
+  const handleDeleteSingleUser = (user: UserProfile) => {
+    setUserToDelete(user);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteSelectedUsers = () => {
+    if (selectedUsers.length > 0) {
+      setDeleteDialogOpen(true);
+    } else {
+      toast({
+        title: "No users selected",
+        description: "Please select at least one user to delete",
+        variant: "default"
+      });
+    }
+  };
+
+  const deleteUsers = async () => {
+    setIsDeleting(true);
+    
+    try {
+      const userIds = userToDelete ? [userToDelete.id] : selectedUsers;
+      
+      // Delete from auth.users which will cascade to profiles
+      for (const userId of userIds) {
+        // Delete from auth schema using admin function
+        await supabase.auth.admin.deleteUser(userId);
+        
+        // As a fallback, also try to delete from profiles directly
+        await supabase.from('profiles').delete().eq('id', userId);
+      }
+      
+      toast({
+        title: "Success",
+        description: userToDelete 
+          ? "User has been deleted successfully" 
+          : `${selectedUsers.length} users have been deleted successfully`,
+      });
+      
+      // Clear selections
+      setSelectedUsers([]);
+      setUserToDelete(null);
+      
+      // Refresh the user list
+      fetchUsers();
+      
+    } catch (error) {
+      console.error("Error deleting users:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete users. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsDeleting(false);
+      setDeleteDialogOpen(false);
+    }
+  };
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -209,6 +299,17 @@ const UsersTab = () => {
             <FileDown className="mr-2 h-4 w-4" />
             Export
           </Button>
+          {selectedUsers.length > 0 && (
+            <Button 
+              variant="destructive" 
+              size="sm" 
+              className="h-9"
+              onClick={handleDeleteSelectedUsers}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete ({selectedUsers.length})
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent>
@@ -228,6 +329,9 @@ const UsersTab = () => {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-[50px]">
+                  <span className="sr-only">Select</span>
+                </TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Phone</TableHead>
@@ -235,18 +339,25 @@ const UsersTab = () => {
                 <TableHead>Joined Date</TableHead>
                 <TableHead>Cars</TableHead>
                 <TableHead>Bookings</TableHead>
+                <TableHead className="w-[80px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredUsers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center py-6 text-muted-foreground">
                     No users found
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredUsers.map((user) => (
                   <TableRow key={user.id}>
+                    <TableCell>
+                      <Checkbox 
+                        checked={selectedUsers.includes(user.id)} 
+                        onCheckedChange={() => toggleSelectUser(user.id)}
+                      />
+                    </TableCell>
                     <TableCell>{user.first_name} {user.last_name}</TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>{user.phone || 'Not provided'}</TableCell>
@@ -264,6 +375,17 @@ const UsersTab = () => {
                         <span>{user.booking_count}</span>
                       </div>
                     </TableCell>
+                    <TableCell>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-8 w-8 text-destructive"
+                        onClick={() => handleDeleteSingleUser(user)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        <span className="sr-only">Delete {user.first_name}</span>
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))
               )}
@@ -271,6 +393,43 @@ const UsersTab = () => {
           </Table>
         )}
       </CardContent>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center">
+              <AlertTriangle className="h-5 w-5 text-destructive mr-2" />
+              {userToDelete ? 'Delete User' : 'Delete Selected Users'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {userToDelete 
+                ? `Are you sure you want to delete ${userToDelete.first_name} ${userToDelete.last_name}? This action cannot be undone.`
+                : `Are you sure you want to delete ${selectedUsers.length} selected users? This action cannot be undone.`
+              }
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                deleteUsers();
+              }}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground"
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 };

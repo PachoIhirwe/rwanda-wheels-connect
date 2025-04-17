@@ -22,6 +22,7 @@ import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
 import DatabaseCleanupButton from "@/components/admin/DatabaseCleanupButton";
 import { verifyAdminPrivileges, ensureAdminMetadata } from "@/utils/adminSetup";
 import UsersTab from "@/components/admin/UsersTab";
+import ApprovalsTab from "@/components/admin/ApprovalsTab";
 
 export interface AdminDashboardProps {
   initialTab?: string;
@@ -195,7 +196,7 @@ const AdminDashboard = ({ initialTab }: AdminDashboardProps) => {
           <TabsTrigger value="bookings">Bookings</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="settings">Fee Settings</TabsTrigger>
-          <TabsTrigger value="verification">User Verification</TabsTrigger>
+          <TabsTrigger value="approvals">Approvals</TabsTrigger>
         </TabsList>
         
         {/* Listings Tab */}
@@ -218,15 +219,9 @@ const AdminDashboard = ({ initialTab }: AdminDashboardProps) => {
           <FeeSettingsTab />
         </TabsContent>
         
-        {/* User Verification Tab */}
-        <TabsContent value="verification">
-          <div className="bg-white p-6 rounded-lg shadow-sm border">
-            <h3 className="text-lg font-medium mb-4">User Verification Pending</h3>
-            <p className="text-muted-foreground mb-4">
-              This tab will show users waiting for ID and license verification. 
-              Implementation will be completed in the next phase.
-            </p>
-          </div>
+        {/* Approvals Tab */}
+        <TabsContent value="approvals">
+          <ApprovalsTab />
         </TabsContent>
       </Tabs>
     </AdminLayout>
