@@ -105,30 +105,68 @@ serve(async (req) => {
       
     console.log("Admin users preserved:", adminIds);
     
-    // Update all profiles except admins to default state
-    const { error: profileUpdateError } = await supabaseClient
-      .from('profiles')
-      .update({ 
-        user_type: 'renter',
-        id_verified: false,
-        license_verified: false
-      })
-      .not('id', 'in', adminIds)
-    
-    if (profileUpdateError) {
-      console.error("Error updating profiles:", profileUpdateError)
+    // For profiles table, we don't want to delete rows but reset non-admin users
+    if (adminIds.length > 0) {
+      // Update all non-admin profiles to default state
+      const { error: profileUpdateError } = await supabaseClient
+        .from('profiles')
+        .update({ 
+          user_type: 'renter',
+          id_verified: false,
+          license_verified: false
+        })
+        .not('id', 'in', `(${adminIds.map(id => `'${id}'`).join(',')})`)
+      
+      if (profileUpdateError) {
+        console.error("Error updating profiles:", profileUpdateError)
+      } else {
+        console.log("All non-admin profiles reset to default state")
+      }
     } else {
-      console.log("All profiles reset to default state")
+      console.log("No admin users found to preserve. Resetting all profiles.")
+      
+      // Reset all profiles if no admins found
+      const { error: profileResetError } = await supabaseClient
+        .from('profiles')
+        .update({ 
+          user_type: 'renter',
+          id_verified: false,
+          license_verified: false
+        })
+      
+      if (profileResetError) {
+        console.error("Error resetting all profiles:", profileResetError)
+      }
     }
 
-    // Clear limited profiles as well
-    const { error: limitedProfilesError } = await supabaseClient
-      .from('limited_profiles')
-      .delete()
-      .neq('id', 'x')
+    // Use RPC for query on views since they need different handling
+    try {
+      const { error: limitedProfilesError } = await supabaseClient.rpc('clear_limited_profiles')
       
-    if (limitedProfilesError) {
-      console.log("Error clearing limited profiles (may be empty):", limitedProfilesError)
+      if (limitedProfilesError) {
+        console.log("Error clearing limited profiles via RPC (may not exist):", limitedProfilesError)
+        
+        // Fallback to direct SQL via stored function
+        try {
+          // Use REST API direct SQL method as a last resort
+          const { error: sqlError } = await supabaseClient
+            .from('limited_profiles')
+            .delete()
+            .neq('id', 'x')
+            
+          if (sqlError) {
+            console.error("Failed fallback for limited_profiles cleanup:", sqlError)
+          } else {
+            console.log("Limited profiles cleaned with fallback method")
+          }
+        } catch (e) {
+          console.error("Limited profiles final fallback also failed (non-critical):", e)
+        }
+      } else {
+        console.log("Limited profiles cleared successfully via RPC")
+      }
+    } catch (viewError) {
+      console.warn("Error with limited profiles cleanup (non-critical):", viewError)
     }
 
     // Success response

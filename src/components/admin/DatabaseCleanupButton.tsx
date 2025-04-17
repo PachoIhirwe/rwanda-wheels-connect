@@ -8,7 +8,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Trash2, Loader2 } from "lucide-react";
 
 // Define valid table names for type safety
-type TableName = "agreement_records" | "bookings" | "car_images" | "cars" | "profiles" | "limited_profiles";
+type TableName = "agreement_records" | "bookings" | "car_images" | "cars" | "profiles";
+
+// Define a separate type for views
+type ViewName = "limited_profiles";
 
 const DatabaseCleanupButton = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -45,6 +48,18 @@ const DatabaseCleanupButton = () => {
         } else {
           console.log(`Successfully cleared ${table} table directly`);
         }
+      }
+      
+      // Handle limited_profiles view separately
+      const { error: limitedProfilesError } = await supabase
+        .from('limited_profiles' as ViewName)
+        .delete()
+        .neq('id', 'x');
+        
+      if (limitedProfilesError) {
+        console.warn(`Warning: Direct delete from limited_profiles failed:`, limitedProfilesError);
+      } else {
+        console.log(`Successfully cleared limited_profiles view directly`);
       }
       
       // Then call the function for more thorough cleanup
