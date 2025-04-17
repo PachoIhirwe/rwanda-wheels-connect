@@ -14,13 +14,33 @@ serve(async (req) => {
   }
   
   try {
-    // Create a Supabase client
+    // Create a Supabase client with service role key for full admin access
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     )
 
-    console.log("Starting database cleanup...")
+    console.log("Starting database cleanup with service role...")
+    
+    // Delete all car images from storage
+    try {
+      const { data: storageFiles } = await supabaseClient
+        .storage
+        .from('car-images')
+        .list();
+        
+      if (storageFiles && storageFiles.length > 0) {
+        const filePaths = storageFiles.map(file => file.name);
+        await supabaseClient
+          .storage
+          .from('car-images')
+          .remove(filePaths);
+          
+        console.log(`Deleted ${filePaths.length} files from storage`);
+      }
+    } catch (storageError) {
+      console.warn("Storage cleanup error (non-fatal):", storageError);
+    }
     
     // Delete all agreement records
     const { error: agreementError } = await supabaseClient
@@ -46,7 +66,7 @@ serve(async (req) => {
       console.log("All bookings deleted successfully")
     }
     
-    // Delete all car images
+    // Delete all car images records
     const { error: carImagesError } = await supabaseClient
       .from('car_images')
       .delete()
@@ -70,16 +90,22 @@ serve(async (req) => {
       console.log("All cars deleted successfully")
     }
     
-    // Get admin user
-    const { data: adminUser } = await supabaseClient
-      .from('auth.users')
+    // Get admin users
+    const { data: adminUsers } = await supabaseClient
+      .from('profiles')
       .select('id')
-      .eq('email', 'info@rwandawheels.com')
-      .single()
+      .eq('user_type', 'admin')
+      
+    const adminIds = adminUsers?.map(user => user.id) || [];
     
-    const adminId = adminUser?.id
+    // Also get the default admin
+    const { data: defaultAdmin } = await supabaseClient
+      .rpc('is_admin')
+      .select()
+      
+    console.log("Admin users preserved:", adminIds);
     
-    // Update all profiles except admin to default state
+    // Update all profiles except admins to default state
     const { error: profileUpdateError } = await supabaseClient
       .from('profiles')
       .update({ 
@@ -87,7 +113,7 @@ serve(async (req) => {
         id_verified: false,
         license_verified: false
       })
-      .neq('id', adminId || 'no-admin')
+      .not('id', 'in', adminIds)
     
     if (profileUpdateError) {
       console.error("Error updating profiles:", profileUpdateError)
@@ -95,11 +121,22 @@ serve(async (req) => {
       console.log("All profiles reset to default state")
     }
 
+    // Clear limited profiles as well
+    const { error: limitedProfilesError } = await supabaseClient
+      .from('limited_profiles')
+      .delete()
+      .neq('id', 'x')
+      
+    if (limitedProfilesError) {
+      console.log("Error clearing limited profiles (may be empty):", limitedProfilesError)
+    }
+
     // Success response
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: "Database cleaned successfully"
+        message: "Database cleaned successfully",
+        adminIds
       }),
       { 
         headers: { 
@@ -120,7 +157,8 @@ serve(async (req) => {
         headers: { 
           ...corsHeaders, 
           'Content-Type': 'application/json' 
-        } 
+        },
+        status: 500
       }
     )
   }

@@ -7,7 +7,8 @@ import { useAuth } from "@/providers/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { Trash2, Loader2 } from "lucide-react";
 
-type TableName = "agreement_records" | "bookings" | "car_images" | "cars" | "profiles";
+// Define valid table names for type safety
+type TableName = "agreement_records" | "bookings" | "car_images" | "cars" | "profiles" | "limited_profiles";
 
 const DatabaseCleanupButton = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -31,14 +32,13 @@ const DatabaseCleanupButton = () => {
       console.log("Starting database cleanup...");
       
       // First, directly delete from each table to ensure immediate cleanup
-      // This is a backup in case the function call fails
       const tables: TableName[] = ['agreement_records', 'bookings', 'car_images', 'cars'];
       
       for (const table of tables) {
         const { error } = await supabase
           .from(table)
           .delete()
-          .not('id', 'eq', 'x'); // Trick to delete all rows
+          .neq('id', 'x'); // Trick to delete all rows
           
         if (error) {
           console.warn(`Warning: Direct delete from ${table} failed:`, error);
@@ -55,7 +55,7 @@ const DatabaseCleanupButton = () => {
       
       if (error) {
         console.error("Function error:", error);
-        // This is not fatal since we've already done direct cleanup
+        throw new Error(`Function error: ${error.message}`);
       } else {
         console.log("Function response:", data);
       }
