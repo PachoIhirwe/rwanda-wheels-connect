@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -22,9 +22,19 @@ export const useAuthState = (): AuthState & {
   const [userType, setUserType] = useState<"admin" | "owner" | "renter" | null>(null);
   const [isVerified, setIsVerified] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const refreshInProgress = useRef(false);
 
   const refreshSession = useCallback(async () => {
+    // Prevent multiple simultaneous refreshes
+    if (refreshInProgress.current) {
+      console.log("Session refresh already in progress");
+      return;
+    }
+    
+    refreshInProgress.current = true;
+    
     try {
+      console.log("Refreshing auth session");
       const { data, error } = await supabase.auth.getSession();
       
       if (error) {
@@ -47,7 +57,7 @@ export const useAuthState = (): AuthState & {
       if (data.session?.user) {
         const userId = data.session.user.id;
         
-        // Check if user is admin
+        // Check if user is admin - use try/catch for robustness
         try {
           const { data: isAdmin } = await supabase.rpc('is_admin');
           if (isAdmin) {
@@ -57,18 +67,39 @@ export const useAuthState = (): AuthState & {
           }
         } catch (error) {
           console.error("Error checking admin status:", error);
+          // Continue to check user type from profiles
         }
         
-        // Get user type from profiles table
+        // Get user type from profiles table with retry mechanism
         try {
-          const { data: profileData, error: profileError } = await supabase
-            .from('profiles')
-            .select('user_type, id_verified')
-            .eq('id', userId)
-            .single();
+          let attempts = 0;
+          const maxAttempts = 2;
+          let profileData = null;
+          let profileError = null;
+          
+          while (attempts < maxAttempts) {
+            const response = await supabase
+              .from('profiles')
+              .select('user_type, id_verified')
+              .eq('id', userId)
+              .single();
+              
+            profileData = response.data;
+            profileError = response.error;
+            
+            if (!profileError && profileData) {
+              break;
+            }
+            
+            attempts++;
+            if (attempts < maxAttempts) {
+              // Wait a bit before retrying
+              await new Promise(r => setTimeout(r, 500));
+            }
+          }
             
           if (profileError) {
-            console.error("Error fetching user profile:", profileError);
+            console.error("Error fetching user profile after retries:", profileError);
           } else if (profileData) {
             setUserType(profileData.user_type as any || 'renter');
             setIsVerified(profileData.id_verified || false);
@@ -79,6 +110,8 @@ export const useAuthState = (): AuthState & {
       }
     } catch (error) {
       console.error("Unexpected error in refreshSession:", error);
+    } finally {
+      refreshInProgress.current = false;
     }
   }, []);
 
@@ -141,13 +174,17 @@ export const useAuthState = (): AuthState & {
           }
         );
         
-        // Then do initial session check
-        await refreshSession();
+        // Then do initial session check with a small delay to ensure the client is ready
+        setTimeout(async () => {
+          await refreshSession();
+          setLoading(false);
+        }, 100);
         
         return () => {
           authListener.subscription.unsubscribe();
         };
-      } finally {
+      } catch (error) {
+        console.error("Error in auth initialization:", error);
         setLoading(false);
       }
     };

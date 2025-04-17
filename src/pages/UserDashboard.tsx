@@ -14,11 +14,17 @@ const UserDashboard = () => {
   const [refreshAttempts, setRefreshAttempts] = useState(0);
   const [lastRefreshTime, setLastRefreshTime] = useState(0);
   const initialMount = useRef(true);
+  const refreshInProgress = useRef(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
   // Implement a controlled refresh function with error handling, rate limiting and debouncing
   const safeRefreshData = useCallback(async () => {
+    // Prevent refreshing if already in progress
+    if (refreshInProgress.current) {
+      return;
+    }
+    
     // Prevent refreshing too frequently (60 second minimum between refreshes)
     const now = Date.now();
     if (now - lastRefreshTime < 60000 && lastRefreshTime > 0) {
@@ -35,24 +41,44 @@ const UserDashboard = () => {
     }
     
     setLastRefreshTime(now);
+    refreshInProgress.current = true;
     
     try {
       await refreshDashboardData();
     } catch (error) {
       console.error("Error refreshing dashboard data:", error);
       setRefreshAttempts(prev => prev + 1);
+    } finally {
+      refreshInProgress.current = false;
     }
   }, [refreshAttempts, refreshDashboardData, toast, lastRefreshTime]);
   
-  // Session check and initial data load
+  // Session check and initial data load with better control flow
   useEffect(() => {
-    if (initialMount.current && session && user) {
-      // Ensure we have the latest session data
-      refreshSession().then(() => {
-        // Only refresh data once on initial load
-        safeRefreshData();
-      });
-      initialMount.current = false;
+    if (!initialMount.current) {
+      return;
+    }
+    
+    if (session && user) {
+      // First refresh session to ensure we have latest auth data
+      const initializeDashboard = async () => {
+        try {
+          console.log("Initializing dashboard data");
+          await refreshSession();
+          
+          // Small delay to let session updates propagate
+          setTimeout(() => {
+            // Only refresh data once on initial load
+            safeRefreshData();
+          }, 500);
+        } catch (error) {
+          console.error("Dashboard initialization error:", error);
+        }
+        
+        initialMount.current = false;
+      };
+      
+      initializeDashboard();
     }
     
     // Reset refresh attempts after 2 minutes
@@ -63,8 +89,9 @@ const UserDashboard = () => {
     return () => clearTimeout(timeout);
   }, [session, user, safeRefreshData, refreshSession]);
 
-  // Handle unauthenticated users
+  // Handle unauthenticated users with improved navigation
   if (!session || !user) {
+    console.log("No user/session in dashboard, redirecting to auth");
     return <Navigate to="/auth" replace />;
   }
   

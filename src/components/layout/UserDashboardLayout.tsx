@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useLocation, Navigate, useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { 
@@ -23,15 +23,43 @@ const UserDashboardLayout = ({ children }: UserDashboardLayoutProps) => {
   const { user, userType, signOut, session, refreshSession } = useAuth();
   const { toast } = useToast();
   const sessionCheckRef = useRef(false);
+  const sessionCheckInProgress = useRef(false);
+  
+  // More robust session check with debounce
+  const checkSession = useCallback(async () => {
+    if (sessionCheckInProgress.current) {
+      return;
+    }
+    
+    if (!sessionCheckRef.current) {
+      sessionCheckInProgress.current = true;
+      try {
+        // Perform initial session check
+        await refreshSession();
+      } finally {
+        sessionCheckRef.current = true;
+        sessionCheckInProgress.current = false;
+      }
+    }
+  }, [refreshSession]);
   
   // Check authentication status on mount and refresh
   useEffect(() => {
-    if (!sessionCheckRef.current) {
-      // Perform initial session check
-      refreshSession();
-      sessionCheckRef.current = true;
-    }
-  }, [refreshSession]);
+    checkSession();
+    
+    // Set up session check on visibility change (when tab becomes active)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkSession();
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [checkSession]);
   
   // If not authenticated, redirect to auth page
   if (!user || !session) {
@@ -39,7 +67,7 @@ const UserDashboardLayout = ({ children }: UserDashboardLayoutProps) => {
     return <Navigate to="/auth" replace />;
   }
   
-  // Handle sign out with proper navigation
+  // Handle sign out with proper navigation and session cleanup
   const handleSignOut = async () => {
     try {
       await signOut();

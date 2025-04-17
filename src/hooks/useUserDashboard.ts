@@ -33,6 +33,8 @@ export const useUserDashboard = () => {
   const [lastFetchTime, setLastFetchTime] = useState<number>(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const initialLoadDone = useRef(false);
+  const fetchInProgress = useRef(false);
+  const carsFetched = useRef(false);
   const [stats, setStats] = useState<DashboardStats>({
     totalCars: 0,
     totalBookings: 0,
@@ -41,33 +43,48 @@ export const useUserDashboard = () => {
   });
   
   const fetchUserCars = useCallback(async () => {
+    // Prevent multiple concurrent fetches
+    if (fetchInProgress.current) {
+      console.log("Fetch already in progress, skipping");
+      return;
+    }
+
     try {
       // Prevent excessive refreshes
       const now = Date.now();
       if (now - lastFetchTime < 60000 && lastFetchTime > 0 && initialLoadDone.current) {
+        console.log("Skipping fetch due to rate limiting");
         return;
       }
       
       if (!user?.id || !session) {
+        console.log("No user/session, skipping fetch");
         return;
       }
 
       // Only show loading on first load, not refreshes
       if (!initialLoadDone.current) {
         setIsLoading(true);
+      } else if (isRefreshing) {
+        console.log("Already refreshing, skipping duplicate fetch");
+        return;
       }
       
       setIsRefreshing(true);
+      fetchInProgress.current = true;
       setLastFetchTime(now);
       
-      // Add timeout to ensure we don't get stuck in loading
+      // Add safety timeout to ensure we don't get stuck in loading
       const timeoutId = setTimeout(() => {
         setIsLoading(false);
         setIsRefreshing(false);
+        fetchInProgress.current = false;
         initialLoadDone.current = true;
+        console.log("Safety timeout triggered for car fetch");
       }, 8000);
       
-      // Get cars from database
+      console.log("Fetching cars for user:", user.id);
+      // Get cars from database with more detailed query
       const { data, error } = await supabase
         .from('cars')
         .select('*')
@@ -86,6 +103,7 @@ export const useUserDashboard = () => {
       } else if (data) {
         console.log('User cars fetched successfully:', data);
         setCars(data);
+        carsFetched.current = true;
         setStats(prev => ({...prev, totalCars: data.length}));
       }
       
@@ -96,23 +114,25 @@ export const useUserDashboard = () => {
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
+      fetchInProgress.current = false;
     }
   }, [user, session, toast, lastFetchTime]);
   
   const fetchUserStats = useCallback(async () => {
+    // Prevent fetch if no cars or not initialized yet
+    if (!user?.id || !session || !carsFetched.current || cars.length === 0 || !initialLoadDone.current) {
+      return;
+    }
+    
     try {
-      // Don't proceed if we don't have user, session, or cars
-      if (!user?.id || !session || cars.length === 0 || !initialLoadDone.current) {
-        return;
-      }
-      
       // Don't fetch stats too frequently
       const now = Date.now();
-      if (now - lastFetchTime < 60000 && lastFetchTime > 0) {
+      if (now - lastFetchTime < 120000 && lastFetchTime > 0) {
         return;
       }
       
-      // Fix booking stats query
+      console.log("Fetching bookings stats for user cars");
+      // Fix booking stats query to be more efficient
       const { data: bookingsData, error: bookingsError } = await supabase
         .from('bookings')
         .select('*, car:car_id(*)')
@@ -156,31 +176,44 @@ export const useUserDashboard = () => {
   
   // Add a function to manually refresh data with better debounce
   const refreshDashboardData = useCallback(async () => {
-    if (isRefreshing) return; // Prevent multiple simultaneous refreshes
+    if (isRefreshing || fetchInProgress.current) {
+      console.log("Refresh already in progress, skipping");
+      return; // Prevent multiple simultaneous refreshes
+    }
     
+    console.log("Manual dashboard refresh triggered");
     await fetchUserCars();
+    
     // Only fetch stats after cars are loaded
-    if (cars.length > 0) {
+    if (carsFetched.current && cars.length > 0) {
       await fetchUserStats();
     }
   }, [fetchUserCars, fetchUserStats, isRefreshing, cars.length]);
   
-  // Initial data load
+  // Initial data load with delayed execution to prevent race conditions
   useEffect(() => {
     let isMounted = true;
+    let initialLoadTimer: ReturnType<typeof setTimeout>;
     
     if (user?.id && session && !initialLoadDone.current) {
-      fetchUserCars();
+      // Small delay to allow auth state to fully stabilize
+      initialLoadTimer = setTimeout(() => {
+        if (isMounted) {
+          console.log("Initial dashboard data load");
+          fetchUserCars();
+        }
+      }, 500);
     }
     
     return () => {
       isMounted = false;
+      clearTimeout(initialLoadTimer);
     };
   }, [user, session, fetchUserCars]);
   
   // Fetch stats once cars are loaded
   useEffect(() => {
-    if (user?.id && session && cars.length > 0 && initialLoadDone.current && !isRefreshing) {
+    if (user?.id && session && carsFetched.current && cars.length > 0 && !isRefreshing) {
       fetchUserStats();
     }
   }, [user, session, cars.length, fetchUserStats, isRefreshing]);

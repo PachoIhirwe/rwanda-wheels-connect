@@ -30,6 +30,7 @@ const Search = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSuggestionsLoading, setIsSuggestionsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [fetchAttempts, setFetchAttempts] = useState(0);
   
   const location = searchParams.get('location') || '';
   const fromDate = searchParams.get('from') 
@@ -54,7 +55,7 @@ const Search = () => {
         console.error('Error fetching suggested cars:', error);
         setSuggestedCars([]);
       } else {
-        console.log('Fetched suggested cars from other locations:', data);
+        console.log('Fetched suggested cars from other locations:', data?.length || 0, 'cars');
         setSuggestedCars(data || []);
       }
     } catch (error) {
@@ -65,51 +66,68 @@ const Search = () => {
     }
   }, [location]);
   
-  // Fetch cars for the selected location
-  useEffect(() => {
-    const fetchCars = async () => {
-      setIsLoading(true);
-      try {
-        // If no location is selected, show no results
-        if (!location) {
-          setFilteredCars([]);
-          setHasSearched(false);
-          setIsLoading(false);
+  // Fetch cars for the selected location with retry mechanism
+  const fetchCars = useCallback(async () => {
+    // If no location is selected, show no results
+    if (!location) {
+      setFilteredCars([]);
+      setHasSearched(false);
+      setIsLoading(false);
+      return;
+    }
+    
+    setIsLoading(true);
+    setHasSearched(true);
+    
+    try {
+      console.log(`Searching for cars in location: ${location}`);
+      
+      // Always explicitly check for true (not null or false)
+      let query = supabase
+        .from('cars')
+        .select('*')
+        .eq('available', true) // Only show APPROVED cars (available = true)
+        .eq('location', location);
+      
+      const { data, error } = await query;
+      
+      if (error) {
+        console.error('Error fetching cars:', error);
+        
+        // If this is a transient error, retry up to 2 times
+        if (fetchAttempts < 2) {
+          setFetchAttempts(prev => prev + 1);
+          setTimeout(() => fetchCars(), 1000); // Retry after 1 second
           return;
         }
         
-        setHasSearched(true);
-        
-        let query = supabase
-          .from('cars')
-          .select('*')
-          .eq('available', true) // Only show approved cars
-          .eq('location', location);
-        
-        const { data, error } = await query;
-        
-        if (error) {
-          console.error('Error fetching cars:', error);
-          setFilteredCars([]);
-        } else {
-          console.log('Fetched cars for selected location:', data);
-          setFilteredCars(data || []);
-          
-          // If no cars found in the selected location, fetch suggestions from other locations
-          if (!data || data.length === 0) {
-            fetchSuggestedCars();
-          }
-        }
-      } catch (error) {
-        console.error('Error in fetchCars:', error);
         setFilteredCars([]);
-      } finally {
-        setIsLoading(false);
+      } else {
+        console.log(`Found ${data?.length || 0} cars for location ${location}`);
+        setFilteredCars(data || []);
+        
+        // If no cars found in the selected location, fetch suggestions from other locations
+        if (!data || data.length === 0) {
+          fetchSuggestedCars();
+        }
       }
-    };
-    
+    } catch (error) {
+      console.error('Error in fetchCars:', error);
+      setFilteredCars([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [location, fromDate, toDate, fetchSuggestedCars, fetchAttempts]);
+  
+  // Reset fetch attempts when search params change
+  useEffect(() => {
+    setFetchAttempts(0);
+  }, [location, fromDate, toDate]);
+  
+  // Fetch cars when search params change
+  useEffect(() => {
     fetchCars();
-  }, [location, fromDate, toDate, fetchSuggestedCars]);
+  }, [fetchCars]);
 
   return (
     <Layout>
@@ -172,7 +190,7 @@ const Search = () => {
             <div className="text-center py-10 bg-muted/20 rounded-lg border border-muted">
               <p className="text-xl font-semibold mb-2">No cars available in {getLocationName(location)}</p>
               <p className="text-muted-foreground mb-6">
-                We couldn't find any cars matching your search criteria in this location.
+                We couldn't find any approved cars available for rent in this location at this time.
               </p>
               
               <Button variant="outline" className="flex items-center gap-2 mx-auto" asChild>
@@ -186,7 +204,7 @@ const Search = () => {
             {isSuggestionsLoading ? (
               <div className="text-center py-8">
                 <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-2" />
-                <p className="text-muted-foreground">Finding suggestions...</p>
+                <p className="text-muted-foreground">Finding available cars in other locations...</p>
               </div>
             ) : suggestedCars.length > 0 ? (
               <div className="mt-12">

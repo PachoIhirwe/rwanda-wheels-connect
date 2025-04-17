@@ -6,6 +6,7 @@ import UserCarCard from "./UserCarCard";
 import LoadingCard from "./LoadingCard";
 import WelcomeCard from "./WelcomeCard";
 import { UserCar } from "@/hooks/useUserDashboard";
+import { useState, useEffect } from "react";
 
 interface UserCarsGridProps {
   cars: UserCar[];
@@ -14,15 +15,33 @@ interface UserCarsGridProps {
 }
 
 const UserCarsGrid = ({ cars, isLoading, onRefresh }: UserCarsGridProps) => {
+  // Add local loading state to prevent rapid transitions
+  const [showLoading, setShowLoading] = useState(isLoading);
+  
+  // Add delay before showing loading state to prevent flickering
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    
+    if (isLoading) {
+      timer = setTimeout(() => {
+        setShowLoading(true);
+      }, 300); // Only show loading state after 300ms of loading
+    } else {
+      setShowLoading(false);
+    }
+    
+    return () => clearTimeout(timer);
+  }, [isLoading]);
+  
   // Determine if we should show the welcome card
-  const showWelcome = cars.length === 0 && !isLoading;
+  const showWelcome = cars.length === 0 && !showLoading;
   
   if (showWelcome) {
     return <WelcomeCard />;
   }
   
-  if (isLoading) {
-    return <LoadingCard />;
+  if (showLoading) {
+    return <LoadingCard message="Loading your cars..." />;
   }
 
   return (

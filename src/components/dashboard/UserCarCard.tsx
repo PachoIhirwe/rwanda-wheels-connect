@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,31 +29,53 @@ const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
   const { toast } = useToast();
   const [localCarStatus, setLocalCarStatus] = useState<boolean | null>(car.available);
   
-  // Ensure we have the latest car status from the database
-  useEffect(() => {
-    const syncCarStatus = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('cars')
-          .select('available')
-          .eq('id', car.id)
-          .single();
-        
-        if (!error && data) {
+  // Create a robust car status synchronizer
+  const syncCarStatus = useCallback(async () => {
+    try {
+      console.log(`Syncing car status for car ID: ${car.id}`);
+      const { data, error } = await supabase
+        .from('cars')
+        .select('available, rejection_note')
+        .eq('id', car.id)
+        .single();
+      
+      if (!error && data) {
+        console.log(`Car ${car.id} latest status:`, data.available);
+        if (data.available !== localCarStatus) {
           setLocalCarStatus(data.available);
+          // If status changed from pending/rejected to approved, show success toast
+          if (data.available === true && (car.available === null || car.available === false)) {
+            toast({
+              title: "Car Approved",
+              description: "Your car listing has been approved and is now available for rent",
+              variant: "default",
+            });
+          }
         }
-      } catch (error) {
-        console.error("Error fetching latest car status:", error);
       }
-    };
-    
+    } catch (error) {
+      console.error("Error fetching latest car status:", error);
+    }
+  }, [car.id, car.available, localCarStatus, toast]);
+  
+  // Initial sync on mount
+  useEffect(() => {
     syncCarStatus();
-  }, [car.id]);
+    
+    // Set up interval to periodically check car status
+    const intervalId = setInterval(() => {
+      syncCarStatus();
+    }, 60000); // Check every minute
+    
+    return () => clearInterval(intervalId);
+  }, [syncCarStatus]);
   
   // Update local state when car prop changes
   useEffect(() => {
-    setLocalCarStatus(car.available);
-  }, [car.available]);
+    if (car.available !== localCarStatus) {
+      setLocalCarStatus(car.available);
+    }
+  }, [car.available, localCarStatus]);
   
   const getStatusBadge = (available: boolean | null) => {
     if (available === null) {
