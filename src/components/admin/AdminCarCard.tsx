@@ -36,7 +36,10 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
       // Update to explicitly set available = true
       const { data, error } = await supabase
         .from('cars')
-        .update({ available: true })
+        .update({ 
+          available: true,
+          rejection_note: null // Clear any previous rejection notes
+        })
         .eq('id', car.id)
         .select();
         

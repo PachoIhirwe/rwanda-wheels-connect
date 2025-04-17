@@ -129,7 +129,7 @@ export const useCarListings = () => {
       // This gives time for the database to update before we fetch fresh data
       setTimeout(() => {
         refreshListings(false);
-      }, 1500);
+      }, 500); // Reduced from 1500ms to 500ms for less delay but still avoid potential UI flicker
       
     } catch (error) {
       console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
@@ -143,11 +143,8 @@ export const useCarListings = () => {
         variant: "destructive"
       });
     } finally {
-      // Short timeout before removing the processing state
-      // This prevents UI jitter if the refresh happens quickly
-      setTimeout(() => {
-        removeProcessingId(id);
-      }, 500);
+      // Remove the processing state immediately to ensure UI stays responsive
+      removeProcessingId(id);
     }
   };
 
