@@ -21,7 +21,24 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, ArrowUpRight, FileDown, CheckCircle, XCircle, Loader2 } from "lucide-react";
+import { 
+  Search, 
+  ArrowUpRight, 
+  FileDown, 
+  CheckCircle, 
+  XCircle, 
+  Loader2 
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 interface CarListing {
   id: string;
@@ -32,6 +49,7 @@ interface CarListing {
   date: string;
   make?: string;
   model?: string;
+  rejection_note?: string;
 }
 
 const CarListingsTab = () => {
@@ -41,7 +59,10 @@ const CarListingsTab = () => {
   const { session } = useAuth();
   const { toast } = useToast();
   const [processingIds, setProcessingIds] = useState<string[]>([]);
-  
+  const [rejectionNote, setRejectionNote] = useState("");
+  const [rejectCarId, setRejectCarId] = useState<string | null>(null);
+  const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
+
   useEffect(() => {
     fetchCarListings();
   }, []);
@@ -59,7 +80,8 @@ const CarListingsTab = () => {
           location, 
           available, 
           created_at,
-          owner_id
+          owner_id,
+          rejection_note
         `)
         .order('created_at', { ascending: false });
       
@@ -86,8 +108,9 @@ const CarListingsTab = () => {
           model: car.model,
           owner: ownerData ? `${ownerData.first_name} ${ownerData.last_name}` : 'Unknown',
           location: car.location,
-          status: car.available ? "approved" : "pending",
-          date: new Date(car.created_at).toISOString().split('T')[0]
+          status: car.available === null ? "pending" : car.available ? "approved" : "rejected",
+          date: new Date(car.created_at).toISOString().split('T')[0],
+          rejection_note: car.rejection_note
         });
       }
       
@@ -105,26 +128,48 @@ const CarListingsTab = () => {
   };
   
   const handleApproveReject = async (id: string, approve: boolean) => {
+    // For rejection, open dialog to collect reason
+    if (!approve) {
+      setRejectCarId(id);
+      setRejectionNote("");
+      setRejectionDialogOpen(true);
+      return;
+    }
+    
+    // For approval, proceed directly
+    await processApprovalOrRejection(id, approve);
+  };
+  
+  const processApprovalOrRejection = async (id: string, approve: boolean, note: string = "") => {
     // Add the id to processing state
     setProcessingIds(prev => [...prev, id]);
     
     try {
-      // Update the car's available status
+      // Update the car's available status and rejection note if applicable
+      const updateData: { available: boolean; rejection_note?: string } = {
+        available: approve
+      };
+      
+      if (!approve && note) {
+        updateData.rejection_note = note;
+      }
+      
       const { error } = await supabase
         .from('cars')
-        .update({ available: approve })
+        .update(updateData)
         .eq('id', id);
         
       if (error) throw error;
-      
-      // Send notification to the car owner
-      // This would be implemented in a real system
       
       // Update the local state
       setListings(prev => 
         prev.map(listing => 
           listing.id === id 
-            ? { ...listing, status: approve ? 'approved' : 'rejected' }
+            ? { 
+                ...listing, 
+                status: approve ? 'approved' : 'rejected',
+                rejection_note: !approve ? note : listing.rejection_note
+              }
             : listing
         )
       );
@@ -135,8 +180,8 @@ const CarListingsTab = () => {
         variant: approve ? "default" : "destructive",
       });
       
-      // Optionally fetch fresh data
-      fetchCarListings();
+      // Close the dialog if it was a rejection
+      setRejectionDialogOpen(false);
       
     } catch (error) {
       console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
@@ -153,6 +198,12 @@ const CarListingsTab = () => {
   
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);
+  };
+  
+  const handleSubmitRejection = () => {
+    if (rejectCarId) {
+      processApprovalOrRejection(rejectCarId, false, rejectionNote);
+    }
   };
   
   // Filter listings based on search term
@@ -177,12 +228,12 @@ const CarListingsTab = () => {
   
   const handleExport = () => {
     // Generate CSV content
-    const headers = ["Car", "Owner", "Location", "Status", "Date"];
+    const headers = ["Car", "Owner", "Location", "Status", "Date", "Rejection Note"];
     const csvContent = 
       headers.join(",") + 
       "\n" + 
       filteredListings.map(listing => 
-        `"${listing.car}","${listing.owner}","${listing.location}","${listing.status}","${listing.date}"`
+        `"${listing.car}","${listing.owner}","${listing.location}","${listing.status}","${listing.date}","${listing.rejection_note || ""}"`
       ).join("\n");
       
     // Create download link
@@ -201,7 +252,7 @@ const CarListingsTab = () => {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle>Car Listings</CardTitle>
-          <CardDescription>Recent car listings requiring approval</CardDescription>
+          <CardDescription>Review and manage car listings</CardDescription>
         </div>
         <div className="flex items-center space-x-2">
           <div className="relative">
@@ -234,13 +285,14 @@ const CarListingsTab = () => {
                 <TableHead>Location</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Date</TableHead>
+                <TableHead>Notes</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredListings.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-6 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
                     No car listings found
                   </TableCell>
                 </TableRow>
@@ -252,6 +304,13 @@ const CarListingsTab = () => {
                     <TableCell>{listing.location}</TableCell>
                     <TableCell>{getStatusBadge(listing.status)}</TableCell>
                     <TableCell>{listing.date}</TableCell>
+                    <TableCell>
+                      {listing.rejection_note ? (
+                        <span className="text-sm text-muted-foreground">{listing.rejection_note}</span>
+                      ) : listing.status === "rejected" ? (
+                        <span className="text-sm text-muted-foreground italic">No reason provided</span>
+                      ) : null}
+                    </TableCell>
                     <TableCell>
                       <div className="flex space-x-2">
                         <Button 
@@ -304,6 +363,34 @@ const CarListingsTab = () => {
           </Table>
         )}
       </CardContent>
+
+      {/* Rejection Note Dialog */}
+      <Dialog open={rejectionDialogOpen} onOpenChange={setRejectionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject Car Listing</DialogTitle>
+            <DialogDescription>
+              Please provide a reason for rejecting this listing. This will be visible to the car owner.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            placeholder="Explain why this listing is being rejected..."
+            value={rejectionNote}
+            onChange={(e) => setRejectionNote(e.target.value)}
+            className="min-h-[100px]"
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectionDialogOpen(false)}>Cancel</Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleSubmitRejection}
+              disabled={!rejectionNote.trim()}
+            >
+              Reject Listing
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 };

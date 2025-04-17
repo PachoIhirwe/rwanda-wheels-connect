@@ -97,6 +97,13 @@ function App() {
             <Route path="/ai-assistant" element={<AiAssistant />} />
             <Route path="/admin">
               <Route index element={<AdminDashboard />} />
+              <Route path="cars" element={<Navigate to="/admin/listings" replace />} />
+              <Route path="listings" element={<AdminDashboard />} />
+              <Route path="bookings" element={<AdminDashboard tab="bookings" />} />
+              <Route path="users" element={<AdminDashboard tab="users" />} />
+              <Route path="settings" element={<AdminDashboard tab="settings" />} />
+              <Route path="payments" element={<AdminDashboard tab="payments" />} />
+              <Route path="verification" element={<AdminDashboard tab="verification" />} />
               <Route path=":tab" element={<AdminDashboard />} />
             </Route>
             {/* Handle old routes that might cause 404s */}

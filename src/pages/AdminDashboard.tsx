@@ -21,6 +21,7 @@ import BookingsTab from "@/components/admin/BookingsTab";
 import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
 import DatabaseCleanupButton from "@/components/admin/DatabaseCleanupButton";
 import { verifyAdminPrivileges, ensureAdminMetadata } from "@/utils/adminSetup";
+import UsersTab from "@/components/admin/UsersTab";
 
 const AdminDashboard = () => {
   const { user, session } = useAuth();
@@ -186,8 +187,9 @@ const AdminDashboard = () => {
       {/* Tabs content */}
       <Tabs defaultValue={activeTab} value={activeTab} className="mb-8">
         <TabsList className="mb-4">
-          <TabsTrigger value="listings">Recent Listings</TabsTrigger>
-          <TabsTrigger value="bookings">Recent Bookings</TabsTrigger>
+          <TabsTrigger value="listings">Car Listings</TabsTrigger>
+          <TabsTrigger value="bookings">Bookings</TabsTrigger>
+          <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="settings">Fee Settings</TabsTrigger>
           <TabsTrigger value="verification">User Verification</TabsTrigger>
         </TabsList>
@@ -200,6 +202,11 @@ const AdminDashboard = () => {
         {/* Bookings Tab */}
         <TabsContent value="bookings">
           <BookingsTab />
+        </TabsContent>
+
+        {/* Users Tab */}
+        <TabsContent value="users">
+          <UsersTab />
         </TabsContent>
         
         {/* Fee Settings Tab */}

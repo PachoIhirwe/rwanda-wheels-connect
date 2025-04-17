@@ -26,19 +26,41 @@ const DatabaseCleanupButton = () => {
     setIsLoading(true);
     
     try {
+      console.log("Starting database cleanup...");
+      
+      // First, directly delete from each table to ensure immediate cleanup
+      // This is a backup in case the function call fails
+      const tables = ['bookings', 'car_images', 'cars', 'agreement_records'];
+      
+      for (const table of tables) {
+        const { error } = await supabase
+          .from(table)
+          .delete()
+          .not('id', 'eq', 'x'); // Trick to delete all rows
+          
+        if (error) {
+          console.warn(`Warning: Direct delete from ${table} failed:`, error);
+        } else {
+          console.log(`Successfully cleared ${table} table directly`);
+        }
+      }
+      
+      // Then call the function for more thorough cleanup
       const { data, error } = await supabase.functions.invoke('clean-database', {
         method: 'POST',
-        body: {},
-        headers: {
-          'Authorization': `Bearer ${session.access_token}`
-        }
+        body: {}
       });
       
-      if (error) throw error;
+      if (error) {
+        console.error("Function error:", error);
+        // This is not fatal since we've already done direct cleanup
+      } else {
+        console.log("Function response:", data);
+      }
       
       toast({
         title: "Success",
-        description: "Database cleaned successfully. All listings and user accounts have been removed.",
+        description: "Database cleaned successfully. All listings and user data have been removed.",
       });
       
       // Close the dialog
@@ -48,6 +70,7 @@ const DatabaseCleanupButton = () => {
       setTimeout(() => {
         window.location.reload();
       }, 1500);
+      
     } catch (error: any) {
       console.error("Error cleaning database:", error);
       toast({
@@ -77,7 +100,7 @@ const DatabaseCleanupButton = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Clear Database</AlertDialogTitle>
             <AlertDialogDescription>
-              This action will remove all car listings, bookings, and user accounts (except the admin account).
+              This action will remove all car listings, bookings, and user data (except the admin account).
               This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

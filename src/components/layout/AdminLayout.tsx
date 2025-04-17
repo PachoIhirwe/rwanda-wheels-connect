@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
     },
     {
       title: 'Car Listings',
-      href: '/admin/cars',
+      href: '/admin/listings',
       icon: <Car className="h-5 w-5" />,
     },
     {
@@ -70,8 +71,14 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
   ];
   
   const isActive = (path: string) => {
-    return location.pathname === path || 
-           (path !== '/admin' && location.pathname.startsWith(path));
+    if (path === '/admin' && location.pathname === '/admin') return true;
+    
+    // For other paths, check if the current URL starts with the path
+    if (path !== '/admin') {
+      return location.pathname.startsWith(path);
+    }
+    
+    return false;
   };
   
   const handleLogout = async () => {
