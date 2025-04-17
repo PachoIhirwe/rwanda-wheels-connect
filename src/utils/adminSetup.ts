@@ -1,3 +1,4 @@
+
 import { supabase } from "@/integrations/supabase/client";
 
 // Comprehensive admin privilege verification
@@ -44,6 +45,62 @@ export const verifyAdminPrivileges = async () => {
   }
 };
 
+// Create admin user if it doesn't exist
+export const createAdminUserIfNeeded = async () => {
+  try {
+    console.log("Checking if admin user needs to be created");
+    
+    // Try signing in to see if the user exists
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: 'info@rwandawheels.com',
+      password: '12345678',
+    });
+    
+    // If sign in fails because the user doesn't exist, create it
+    if (signInError && signInError.message.includes('Invalid login')) {
+      console.log("Admin user doesn't exist, creating...");
+      
+      // Create the admin user
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email: 'info@rwandawheels.com',
+        password: '12345678',
+        options: {
+          data: { is_admin: true },
+          emailRedirectTo: window.location.origin,
+        }
+      });
+      
+      if (signUpError) {
+        console.error("Error creating admin user:", signUpError);
+        return false;
+      }
+      
+      console.log("Admin user created successfully:", signUpData);
+      
+      // Also try using admin API to set email as confirmed
+      try {
+        await supabase.functions.invoke('is-admin', {
+          method: 'POST',
+          body: {}
+        });
+      } catch (error) {
+        console.error("Failed to confirm admin email:", error);
+      }
+      
+      return true;
+    } else if (signInError) {
+      console.error("Unexpected error checking admin:", signInError);
+      return false;
+    }
+    
+    // User exists
+    return true;
+  } catch (error) {
+    console.error("Error in createAdminUserIfNeeded:", error);
+    return false;
+  }
+};
+
 // Ensure admin metadata is correctly set
 export const ensureAdminMetadata = async () => {
   try {
@@ -62,22 +119,29 @@ export const ensureAdminMetadata = async () => {
     if (isAdminEmail) {
       console.log("Updating admin metadata for:", userData.user.email);
       
+      // Update both user_metadata and app_metadata
       const { error: metadataError } = await supabase.auth.updateUser({
         data: { is_admin: true }
       });
       
       if (metadataError) {
         console.error("Metadata update failed:", metadataError);
-        return false;
+      } else {
+        console.log("Successfully updated user metadata");
       }
       
       // Invoke is-admin function to sync metadata
-      await supabase.functions.invoke('is-admin', {
-        method: 'POST',
-        body: {}
-      });
-      
-      return true;
+      try {
+        await supabase.functions.invoke('is-admin', {
+          method: 'POST',
+          body: {}
+        });
+        console.log("Successfully synchronized admin metadata with edge function");
+        return true;
+      } catch (error) {
+        console.error("Error invoking is-admin function:", error);
+        return false;
+      }
     }
     
     return false;
@@ -139,12 +203,11 @@ export const resetAdminPassword = async (newPassword: string) => {
     
     // Try to update app_metadata using the admin API (will only work in edge function context)
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      if (userData?.user) {
-        await supabase.functions.invoke('is-admin', {
-          body: {},
-        });
-      }
+      await supabase.functions.invoke('is-admin', {
+        method: 'POST',
+        body: {}
+      });
+      console.log("Successfully updated admin metadata via edge function");
     } catch (error) {
       console.error("Failed to update app metadata:", error);
     }

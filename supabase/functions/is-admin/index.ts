@@ -23,11 +23,12 @@ serve(async (req) => {
         error: 'Authentication Failed', 
         isAdmin: false,
         debug: { 
-          reason: 'No authorization header', 
+          reason: 'Auth Error', 
+          message: 'Auth session missing!',
           status: 'UNAUTHORIZED' 
         }
       }), {
-        status: 200,
+        status: 200, // Return 200 even for errors to prevent fetch errors
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -65,12 +66,12 @@ serve(async (req) => {
         error: 'Authentication Failed', 
         isAdmin: false,
         debug: { 
-          reason: 'User Retrieval Error', 
+          reason: 'Auth Error', 
           message: userError.message,
           status: 'AUTH_ERROR' 
         }
       }), {
-        status: 200,
+        status: 200, // Return 200 for consistency
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -85,7 +86,7 @@ serve(async (req) => {
           status: 'NOT_AUTHENTICATED' 
         }
       }), {
-        status: 200,
+        status: 200, // Return 200 for consistency
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -106,9 +107,10 @@ serve(async (req) => {
       finalAdminStatus: isAdmin
     });
     
-    // Ensure admin flags are consistently set
+    // Ensure admin flags are consistently set for admin users
     if (isAdmin) {
       try {
+        // Use the service role client to make admin updates
         const { error: updateError } = await supabaseClient.auth.admin.updateUserById(
           user.id,
           { 
@@ -117,6 +119,7 @@ serve(async (req) => {
               is_admin: true 
             },
             app_metadata: { 
+              ...user.app_metadata,
               is_admin: true, 
               role: 'admin' 
             }
@@ -125,12 +128,15 @@ serve(async (req) => {
         
         if (updateError) {
           console.error("Warning: Failed to update admin metadata:", updateError);
+        } else {
+          console.log("Successfully updated admin metadata for:", user.email);
         }
       } catch (updateError) {
         console.error("Exception updating admin metadata:", updateError);
       }
     }
     
+    // Always return 200 status with appropriate debug info
     return new Response(JSON.stringify({ 
       isAdmin,
       debug: {
@@ -157,7 +163,7 @@ serve(async (req) => {
         status: 'SYSTEM_ERROR' 
       }
     }), {
-      status: 200,
+      status: 200, // Return 200 even for system errors
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }

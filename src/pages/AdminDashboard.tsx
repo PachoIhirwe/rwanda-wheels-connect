@@ -13,7 +13,7 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { FileCheck } from "lucide-react";
+import { FileCheck, Loader2 } from "lucide-react";
 
 import AdminStats from "@/components/admin/AdminStats";
 import CarListingsTab from "@/components/admin/CarListingsTab";
@@ -28,6 +28,7 @@ const AdminDashboard = () => {
   const { tab } = useParams<{ tab?: string }>();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const activeTab = tab || "listings";
 
   useEffect(() => {
@@ -46,8 +47,8 @@ const AdminDashboard = () => {
             user.email?.endsWith('@rwandawheels.com')) {
           await ensureAdminMetadata();
           
-          // Add a small delay to allow metadata updates to propagate
-          await new Promise(resolve => setTimeout(resolve, 500));
+          // Add a delay to allow metadata updates to propagate
+          await new Promise(resolve => setTimeout(resolve, 1000));
         }
         
         // Verify admin privileges
@@ -60,12 +61,38 @@ const AdminDashboard = () => {
           console.log("Admin privileges confirmed for user:", user.email);
         } else {
           console.error("User is not recognized as admin");
-          toast({
-            title: "Access Denied",
-            description: "You do not have admin privileges",
-            variant: "destructive"
-          });
-          setIsAdmin(false);
+          
+          // If we haven't retried too many times, try again
+          if (retryCount < 2) {
+            setRetryCount(prev => prev + 1);
+            console.log(`Retrying admin verification (attempt ${retryCount + 1})...`);
+            
+            // Wait a bit longer before retrying
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            
+            // Ensure admin metadata and try verification again
+            await ensureAdminMetadata();
+            const retryResult = await verifyAdminPrivileges();
+            
+            if (retryResult) {
+              setIsAdmin(true);
+              console.log("Admin privileges confirmed after retry");
+            } else {
+              setIsAdmin(false);
+              toast({
+                title: "Access Denied",
+                description: "You do not have admin privileges",
+                variant: "destructive"
+              });
+            }
+          } else {
+            setIsAdmin(false);
+            toast({
+              title: "Access Denied",
+              description: "You do not have admin privileges",
+              variant: "destructive"
+            });
+          }
         }
       } catch (error) {
         console.error("Exception checking admin role:", error);
@@ -75,8 +102,10 @@ const AdminDashboard = () => {
       }
     };
 
-    checkAdminRole();
-  }, [user, session, toast]);
+    if (isLoading) {
+      checkAdminRole();
+    }
+  }, [user, session, toast, isLoading, retryCount]);
 
   // Redirect to admin login page if not logged in
   if (!session) {
@@ -88,8 +117,11 @@ const AdminDashboard = () => {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <Loader2 className="animate-spin h-12 w-12 text-primary mx-auto mb-4" />
           <p className="text-muted-foreground">Verifying admin access...</p>
+          {retryCount > 0 && (
+            <p className="text-xs text-muted-foreground mt-2">Retrying verification...</p>
+          )}
         </div>
       </div>
     );

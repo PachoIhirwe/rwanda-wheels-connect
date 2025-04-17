@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,17 +7,38 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { checkFirstAdminLogin, ensureAdminMetadata, verifyAdminPrivileges } from "@/utils/adminSetup";
+import { 
+  checkFirstAdminLogin, 
+  ensureAdminMetadata, 
+  verifyAdminPrivileges, 
+  createAdminUserIfNeeded 
+} from "@/utils/adminSetup";
 import PasswordResetDialog from "@/components/admin/PasswordResetDialog";
 import { Car, Loader2 } from "lucide-react";
 
 const AdminLogin = () => {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("info@rwandawheels.com"); // Pre-populate admin email
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showResetDialog, setShowResetDialog] = useState(false);
+  const [checkingAdminUser, setCheckingAdminUser] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
+
+  // Check if admin user exists on component mount
+  useEffect(() => {
+    const checkAdminUser = async () => {
+      try {
+        await createAdminUserIfNeeded();
+      } catch (error) {
+        console.error("Error checking admin user:", error);
+      } finally {
+        setCheckingAdminUser(false);
+      }
+    };
+    
+    checkAdminUser();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -53,13 +74,9 @@ const AdminLogin = () => {
       console.log("Login successful, ensuring admin metadata...");
       
       // Force update user metadata with admin flag
-      const { error: metadataError } = await supabase.auth.updateUser({
+      await supabase.auth.updateUser({
         data: { is_admin: true }
       });
-      
-      if (metadataError) {
-        console.warn("Could not update user metadata:", metadataError.message);
-      }
       
       // Ensure admin metadata flags are set (more comprehensive than just updateUser)
       await ensureAdminMetadata();
@@ -74,9 +91,15 @@ const AdminLogin = () => {
       
       if (!isAdmin) {
         console.error("User is not recognized as admin");
-        // Sign out if still not admin after retry
-        await supabase.auth.signOut();
-        throw new Error("You don't have admin privileges. Please contact support.");
+        // Try one more time after a delay
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const retryAdmin = await verifyAdminPrivileges();
+        
+        if (!retryAdmin) {
+          // Sign out if still not admin after retry
+          await supabase.auth.signOut();
+          throw new Error("You don't have admin privileges. Please contact support.");
+        }
       }
       
       // Check if first login
@@ -126,40 +149,50 @@ const AdminLogin = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                placeholder="admin@example.com"
-              />
+          {checkingAdminUser ? (
+            <div className="flex flex-col items-center justify-center py-4">
+              <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+              <p className="text-sm text-muted-foreground">Checking admin configuration...</p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                placeholder="Enter your password"
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Logging in...
-                </>
-              ) : (
-                "Log in"
-              )}
-            </Button>
-          </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  placeholder="admin@example.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  placeholder="Enter your password"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Default password for new admin: 12345678
+                </p>
+              </div>
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Logging in...
+                  </>
+                ) : (
+                  "Log in"
+                )}
+              </Button>
+            </form>
+          )}
         </CardContent>
         <CardFooter className="justify-center">
           <p className="text-sm text-muted-foreground">
