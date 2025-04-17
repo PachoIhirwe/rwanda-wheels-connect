@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import UserDashboardLayout from "@/components/layout/UserDashboardLayout";
@@ -32,11 +31,12 @@ interface UserCar {
   model: string;
   location: string;
   price_per_day: number;
-  available: boolean;
+  available: boolean | null;
   image_url: string;
   year: number;
   created_at: string;
   updated_at: string;
+  rejection_note?: string;
 }
 
 const UserDashboard = () => {
@@ -91,8 +91,6 @@ const UserDashboard = () => {
   };
   
   const fetchUserStats = async () => {
-    // In a real app, we would fetch booking stats and revenue from the API
-    // For now, we'll use mock data
     try {
       const { data: bookingsData, error: bookingsError } = await supabase
         .from('bookings')
@@ -108,7 +106,6 @@ const UserDashboard = () => {
         const totalBookings = bookingsData.length;
         const totalRevenue = bookingsData.reduce((sum, booking) => sum + (booking.total_price || 0), 0);
         
-        // Calculate this month's revenue
         const now = new Date();
         const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         
@@ -131,18 +128,19 @@ const UserDashboard = () => {
     }
   };
   
-  const getStatusBadge = (available: boolean) => {
+  const getStatusBadge = (available: boolean | null) => {
+    if (available === null) {
+      return <Badge variant="outline" className="bg-yellow-50 text-amber-700 hover:bg-yellow-50 absolute top-2 right-2">Pending Approval</Badge>;
+    }
     return available ? 
       <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50 absolute top-2 right-2">Active</Badge> : 
-      <Badge variant="outline" className="bg-yellow-50 text-amber-700 hover:bg-yellow-50 absolute top-2 right-2">Inactive</Badge>;
+      <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50 absolute top-2 right-2">Rejected</Badge>;
   };
   
-  // If user is not authenticated, redirect to login
   if (!user) {
     return <Navigate to="/auth" replace />;
   }
 
-  // If user has no cars yet, show the welcome screen with instructions
   const showWelcome = cars.length === 0 && !isLoading;
   
   return (
@@ -156,7 +154,6 @@ const UserDashboard = () => {
       
       {!showWelcome && (
         <>
-          {/* Stats Overview */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between py-4">
@@ -199,7 +196,6 @@ const UserDashboard = () => {
             </Card>
           </div>
           
-          {/* Quick Actions */}
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-semibold">Your Cars</h2>
             <Button asChild>
@@ -212,7 +208,6 @@ const UserDashboard = () => {
         </>
       )}
       
-      {/* Car Listings */}
       {isLoading ? (
         <Card className="mb-10">
           <CardContent className="flex flex-col items-center justify-center py-10">
@@ -246,6 +241,12 @@ const UserDashboard = () => {
                     <p>{new Date(car.updated_at).toLocaleDateString()}</p>
                   </div>
                 </div>
+                {car.available === false && car.rejection_note && (
+                  <div className="mt-2 p-3 bg-red-50 rounded-md border border-red-100">
+                    <p className="text-sm font-medium text-red-700 mb-1">Rejection Reason:</p>
+                    <p className="text-sm text-red-600">{car.rejection_note}</p>
+                  </div>
+                )}
               </CardContent>
               <CardFooter>
                 <div className="flex justify-between w-full">

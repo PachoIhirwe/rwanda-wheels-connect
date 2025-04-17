@@ -1,4 +1,3 @@
-
 import { supabase } from "@/integrations/supabase/client";
 import { CarListingFormValues } from "@/components/car-listing/CarDetailsStep";
 import { v4 as uuidv4 } from "uuid";
@@ -90,7 +89,7 @@ export const saveCarListing = async (
     throw new Error("You must be logged in to create a car listing");
   }
   
-  // 1. Create the car record
+  // 1. Create the car record with available set to null (pending approval)
   const carData = {
     make: formValues.make,
     model: formValues.model,
@@ -105,7 +104,8 @@ export const saveCarListing = async (
     monthly_discount_percentage: formValues.monthlyDiscountEnabled 
       ? parseInt(formValues.monthlyDiscountPercentage || "0") 
       : null,
-    owner_id: session.user.id
+    owner_id: session.user.id,
+    available: null // Set to null for pending approval instead of default true
   };
   
   const { data: carRecord, error: carError } = await supabase
