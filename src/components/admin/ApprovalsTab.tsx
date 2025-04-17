@@ -47,14 +47,6 @@ const ApprovalsTab = () => {
     return () => clearInterval(intervalId);
   }, [refreshData]);
 
-  // Fetch data when tab changes
-  useEffect(() => {
-    console.log("Tab changed, fetching data for:", activeTab);
-    refreshData();
-  }, [activeTab, refreshData]);
-
-  const isLoading = activeTab === 'cars' ? carsLoading : bookingsLoading;
-
   return (
     <Card>
       <CardHeader>
@@ -84,7 +76,7 @@ const ApprovalsTab = () => {
           <TabsContent value="cars" className="space-y-4">
             <CarApprovalsTab 
               pendingCars={pendingCars}
-              isLoading={isLoading}
+              isLoading={carsLoading}
               onRefresh={refreshData}
             />
           </TabsContent>
@@ -93,7 +85,7 @@ const ApprovalsTab = () => {
           <TabsContent value="bookings" className="space-y-4">
             <BookingApprovalsTab 
               pendingBookings={pendingBookings}
-              isLoading={isLoading}
+              isLoading={bookingsLoading}
               onRefresh={refreshData}
             />
           </TabsContent>

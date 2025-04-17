@@ -17,7 +17,7 @@ const UserDashboard = () => {
     if (user) {
       refreshDashboardData();
     }
-  }, [user]);
+  }, [user, refreshDashboardData]); // Added refreshDashboardData to dependency array
 
   if (!user) {
     return <Navigate to="/auth" replace />;

@@ -72,9 +72,6 @@ const CarApprovalsTab = ({
     );
   }
 
-  // Add debug log to see what's happening with pending cars
-  console.log("Pending cars in CarApprovalsTab:", pendingCars);
-
   if (!pendingCars || pendingCars.length === 0) {
     return (
       <Alert className="bg-muted">
