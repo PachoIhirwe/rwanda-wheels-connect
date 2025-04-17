@@ -140,8 +140,8 @@ const ListYourCar = () => {
         variant: "default",
       });
       
-      // Redirect to dashboard or car details page
-      navigate(`/cars/${carId}`);
+      // Redirect to dashboard instead of car details page
+      navigate("/dashboard");
     } catch (error: any) {
       console.error('Error submitting car listing:', error);
       toast({
