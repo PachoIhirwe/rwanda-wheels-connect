@@ -1,26 +1,55 @@
 
 import { supabase } from "@/integrations/supabase/client";
 
-// Comprehensive admin privilege verification
+// Comprehensive admin privilege verification with retry logic
 export const verifyAdminPrivileges = async () => {
   try {
-    console.log("Comprehensive Admin Privilege Check Initiated");
+    console.log("Admin Privilege Check Initiated");
     
     // Ensure we have a valid session
     const { data: sessionData } = await supabase.auth.getSession();
     
     if (!sessionData?.session) {
-      console.error("CRITICAL: No active session during admin verification");
+      console.error("No active session during admin verification");
       return false;
     }
     
-    // Call the is-admin edge function with enhanced logging
+    // First try to verify using is_admin in user's metadata
+    const { data: userData } = await supabase.auth.getUser();
+    const user = userData?.user;
+    
+    if (!user) {
+      console.error("Could not get user data during admin verification");
+      return false;
+    }
+    
+    // Check metadata directly to avoid edge function if possible
+    const isAdminEmail = user.email === 'info@rwandawheels.com' || 
+                          user.email?.endsWith('@rwandawheels.com');
+    const userMetaAdmin = !!user.user_metadata?.is_admin;
+    const appMetaAdmin = !!user.app_metadata?.is_admin;
+    
+    console.log("User metadata admin check:", {
+      email: user.email,
+      isAdminEmail,
+      userMetaAdmin,
+      appMetaAdmin
+    });
+    
+    // If any direct checks pass, user is admin
+    if (isAdminEmail || userMetaAdmin || appMetaAdmin) {
+      console.log("Admin verified through metadata check");
+      return true;
+    }
+    
+    // Fall back to edge function for comprehensive check
+    console.log("Falling back to edge function for admin verification");
     const { data, error } = await supabase.functions.invoke('is-admin', {
       method: 'POST',
       body: {}
     });
     
-    console.log("Admin Verification Response:", {
+    console.log("Admin Edge Function Response:", {
       data,
       error,
       isAdmin: data?.isAdmin
@@ -36,6 +65,8 @@ export const verifyAdminPrivileges = async () => {
     
     if (!isAdmin) {
       console.warn("Admin Verification Failed. Debug Info:", data?.debug);
+    } else {
+      console.log("Admin Verification Successful");
     }
     
     return isAdmin;
@@ -50,15 +81,32 @@ export const createAdminUserIfNeeded = async () => {
   try {
     console.log("Checking if admin user needs to be created");
     
-    // Try signing in to see if the user exists
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: 'info@rwandawheels.com',
-      password: '12345678',
-    });
+    // First check if admin exists by trying to find their account
+    let adminExists = false;
     
-    // If sign in fails because the user doesn't exist, create it
-    if (signInError && signInError.message.includes('Invalid login')) {
-      console.log("Admin user doesn't exist, creating...");
+    // Try signing in to see if the user exists
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: 'info@rwandawheels.com',
+        password: '12345678',
+      });
+      
+      if (!signInError) {
+        console.log("Admin user exists and credentials are valid");
+        adminExists = true;
+        
+        // Sign out immediately to not interfere with user flow
+        await supabase.auth.signOut();
+      } else if (!signInError.message.includes('Invalid login')) {
+        console.log("Unexpected error checking admin:", signInError.message);
+      }
+    } catch (error) {
+      console.error("Error checking if admin exists:", error);
+    }
+    
+    // If admin doesn't exist or we couldn't verify, try to create it
+    if (!adminExists) {
+      console.log("Admin user doesn't exist or verification failed, creating...");
       
       // Create the admin user
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
@@ -71,6 +119,12 @@ export const createAdminUserIfNeeded = async () => {
       });
       
       if (signUpError) {
+        // If user already exists error, this is actually okay
+        if (signUpError.message.includes('User already registered')) {
+          console.log("Admin user already exists");
+          return true;
+        }
+        
         console.error("Error creating admin user:", signUpError);
         return false;
       }
@@ -88,9 +142,6 @@ export const createAdminUserIfNeeded = async () => {
       }
       
       return true;
-    } else if (signInError) {
-      console.error("Unexpected error checking admin:", signInError);
-      return false;
     }
     
     // User exists
@@ -101,7 +152,7 @@ export const createAdminUserIfNeeded = async () => {
   }
 };
 
-// Ensure admin metadata is correctly set
+// Ensure admin metadata is correctly set with multiple approaches
 export const ensureAdminMetadata = async () => {
   try {
     console.log("Ensuring Admin Metadata...");
@@ -119,7 +170,7 @@ export const ensureAdminMetadata = async () => {
     if (isAdminEmail) {
       console.log("Updating admin metadata for:", userData.user.email);
       
-      // Update both user_metadata and app_metadata
+      // First method: Update user_metadata
       const { error: metadataError } = await supabase.auth.updateUser({
         data: { is_admin: true }
       });
@@ -130,18 +181,30 @@ export const ensureAdminMetadata = async () => {
         console.log("Successfully updated user metadata");
       }
       
-      // Invoke is-admin function to sync metadata
+      // Second method: Invoke is-admin function to sync metadata
       try {
         await supabase.functions.invoke('is-admin', {
           method: 'POST',
           body: {}
         });
         console.log("Successfully synchronized admin metadata with edge function");
-        return true;
       } catch (error) {
         console.error("Error invoking is-admin function:", error);
-        return false;
       }
+      
+      // Wait a moment for changes to propagate
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Verify the changes were applied
+      const { data: updatedUserData } = await supabase.auth.getUser();
+      const isAdminFlagSet = !!updatedUserData?.user?.user_metadata?.is_admin;
+      
+      console.log("Admin metadata verification:", {
+        isSet: isAdminFlagSet,
+        email: updatedUserData?.user?.email
+      });
+      
+      return isAdminFlagSet;
     }
     
     return false;

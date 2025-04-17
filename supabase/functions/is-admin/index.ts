@@ -16,15 +16,16 @@ serve(async (req) => {
   try {
     // Parse the authorization header from the request
     const authHeader = req.headers.get('Authorization');
+    console.log("Auth header received:", authHeader ? "Present" : "Missing");
     
     if (!authHeader) {
-      console.error("CRITICAL: No authorization header provided");
+      console.error("No authorization header provided");
       return new Response(JSON.stringify({ 
         error: 'Authentication Failed', 
         isAdmin: false,
         debug: { 
           reason: 'Auth Error', 
-          message: 'Auth session missing!',
+          message: 'Auth session missing or invalid',
           status: 'UNAUTHORIZED' 
         }
       }), {
@@ -48,20 +49,27 @@ serve(async (req) => {
       }
     )
 
-    // Comprehensive user retrieval with detailed logging
-    const {
-      data: { user },
-      error: userError,
-    } = await supabaseClient.auth.getUser()
-
-    console.log("User Retrieval Debug:", {
-      userExists: !!user,
-      userEmail: user?.email,
-      userError: userError?.message
-    });
-
+    // Use tryCatch for user retrieval to handle potential auth errors
+    let user;
+    let userError;
+    
+    try {
+      const { data, error } = await supabaseClient.auth.getUser();
+      user = data?.user;
+      userError = error;
+      
+      console.log("User Retrieval Debug:", {
+        userExists: !!user,
+        userEmail: user?.email,
+        userError: userError?.message
+      });
+    } catch (error) {
+      console.error("Exception during user retrieval:", error);
+      userError = error;
+    }
+    
     if (userError) {
-      console.error("CRITICAL: Error getting user", userError);
+      console.error("Error getting user:", userError);
       return new Response(JSON.stringify({ 
         error: 'Authentication Failed', 
         isAdmin: false,
@@ -77,7 +85,7 @@ serve(async (req) => {
     }
     
     if (!user) {
-      console.error("CRITICAL: No authenticated user found");
+      console.error("No authenticated user found");
       return new Response(JSON.stringify({ 
         error: 'Authentication Failed', 
         isAdmin: false,
@@ -91,7 +99,7 @@ serve(async (req) => {
       })
     }
 
-    // Enhanced admin checks
+    // Enhanced admin checks with more detailed logging
     const isAdminEmail = user.email === 'info@rwandawheels.com';
     const userMetadataAdmin = user.user_metadata?.is_admin === true;
     const appMetadataAdmin = user.app_metadata?.is_admin === true;
@@ -99,7 +107,7 @@ serve(async (req) => {
     
     const isAdmin = isAdminEmail || userMetadataAdmin || appMetadataAdmin || isAdminDomain;
     
-    console.log(`Comprehensive Admin Check for ${user.email}:`, {
+    console.log(`Admin Check for ${user.email}:`, {
       isAdminEmail,
       userMetadataAdmin,
       appMetadataAdmin,
@@ -107,7 +115,7 @@ serve(async (req) => {
       finalAdminStatus: isAdmin
     });
     
-    // Ensure admin flags are consistently set for admin users
+    // Set admin flags if any admin condition is met
     if (isAdmin) {
       try {
         // Use the service role client to make admin updates
@@ -136,7 +144,7 @@ serve(async (req) => {
       }
     }
     
-    // Always return 200 status with appropriate debug info
+    // Return detailed response with debug info
     return new Response(JSON.stringify({ 
       isAdmin,
       debug: {
@@ -153,7 +161,7 @@ serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (error) {
-    console.error("CRITICAL EXCEPTION in is-admin function:", error);
+    console.error("Critical exception in is-admin function:", error);
     return new Response(JSON.stringify({ 
       error: 'Unexpected Error', 
       isAdmin: false,
