@@ -64,17 +64,19 @@ export const useCarListings = () => {
         // Get owner details
         const { data: ownerData, error: ownerError } = await supabase
           .from('profiles')
-          .select('first_name, last_name, email')
+          .select('first_name, last_name')
           .eq('id', car.owner_id)
           .single();
         
-        if (ownerError) console.error("Error fetching owner details:", ownerError);
+        if (ownerError) {
+          console.error("Error fetching owner details:", ownerError);
+        }
         
         // Create a proper Profile object or null
         const ownerProfile: Profile | null = ownerData ? {
           first_name: ownerData.first_name || '',
           last_name: ownerData.last_name || '',
-          email: ownerData.email || '' 
+          email: '' // We don't fetch email from profiles table as it doesn't exist there
         } : null;
         
         formattedListings.push({
