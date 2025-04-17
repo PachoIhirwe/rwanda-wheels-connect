@@ -25,7 +25,7 @@ serve(async (req) => {
         isAdmin: false,
         debug: { reason: 'No authorization header' }
       }), {
-        status: 200,
+        status: 200, // Important: return 200 here to avoid edge function non-2XX error
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -38,6 +38,10 @@ serve(async (req) => {
         global: {
           headers: { Authorization: authHeader },
         },
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        }
       }
     )
 
@@ -55,7 +59,7 @@ serve(async (req) => {
         isAdmin: false,
         debug: { reason: 'Auth error', message: userError.message }
       }), {
-        status: 200,
+        status: 200, // Important: always return 200
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -68,7 +72,7 @@ serve(async (req) => {
         isAdmin: false,
         debug: { reason: 'No user found' }
       }), {
-        status: 200,
+        status: 200, // Important: always return 200
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -93,10 +97,10 @@ serve(async (req) => {
       - Final result: ${isAdmin}
     `);
     
-    // If admin, update user metadata to ensure admin flag is set for future checks
+    // If admin, update both app_metadata and user_metadata to ensure admin flag is set for future checks
     if (isAdmin) {
       try {
-        // Update both user_metadata and app_metadata
+        // Update both user_metadata and app_metadata explicitly using the admin API
         const { error: updateError } = await supabaseClient.auth.admin.updateUserById(
           user.id,
           { 

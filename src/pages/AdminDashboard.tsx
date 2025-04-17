@@ -20,6 +20,7 @@ import CarListingsTab from "@/components/admin/CarListingsTab";
 import BookingsTab from "@/components/admin/BookingsTab";
 import FeeSettingsTab from "@/components/admin/FeeSettingsTab";
 import DatabaseCleanupButton from "@/components/admin/DatabaseCleanupButton";
+import { verifyAdminPrivileges, ensureAdminMetadata } from "@/utils/adminSetup";
 
 const AdminDashboard = () => {
   const { user, session } = useAuth();
@@ -31,50 +32,45 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     const checkAdminRole = async () => {
-      if (user && session) {
-        try {
-          console.log("Checking admin privileges with session:", session.access_token);
-          
-          // Call the is-admin edge function to check if the user is an admin
-          const response = await supabase.functions.invoke('is-admin', {
-            method: 'POST',
-            body: {}
-          });
-          
-          console.log("Admin check response:", response);
-          
-          if (response.error) {
-            console.error("Error checking admin role:", response.error);
-            toast({
-              title: "Access Denied",
-              description: `Error checking admin privileges: ${response.error.message || 'Unknown error'}`,
-              variant: "destructive"
-            });
-            setIsAdmin(false);
-          } else {
-            // Check the isAdmin flag in the response
-            const isAdminUser = !!response.data?.isAdmin;
-            setIsAdmin(isAdminUser);
-            
-            if (!isAdminUser) {
-              console.error("User is not recognized as admin:", response.data?.debug);
-              toast({
-                title: "Access Denied",
-                description: "You do not have admin privileges",
-                variant: "destructive"
-              });
-            } else {
-              console.log("Admin privileges confirmed for user:", user.email);
-            }
-          }
-        } catch (error) {
-          console.error("Exception checking admin role:", error);
-          setIsAdmin(false);
-        } finally {
-          setIsLoading(false);
-        }
-      } else {
+      if (!user || !session) {
         setIsAdmin(false);
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        console.log("Checking admin privileges for user:", user.email);
+        
+        // First ensure admin metadata is set if applicable
+        if (user.email === 'info@rwandawheels.com' || 
+            user.email?.endsWith('@rwandawheels.com')) {
+          await ensureAdminMetadata();
+          
+          // Add a small delay to allow metadata updates to propagate
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        
+        // Verify admin privileges
+        const isAdminUser = await verifyAdminPrivileges();
+        
+        console.log("Admin verification result:", isAdminUser);
+        
+        if (isAdminUser) {
+          setIsAdmin(true);
+          console.log("Admin privileges confirmed for user:", user.email);
+        } else {
+          console.error("User is not recognized as admin");
+          toast({
+            title: "Access Denied",
+            description: "You do not have admin privileges",
+            variant: "destructive"
+          });
+          setIsAdmin(false);
+        }
+      } catch (error) {
+        console.error("Exception checking admin role:", error);
+        setIsAdmin(false);
+      } finally {
         setIsLoading(false);
       }
     };

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { checkFirstAdminLogin, ensureAdminMetadata } from "@/utils/adminSetup";
+import { checkFirstAdminLogin, ensureAdminMetadata, verifyAdminPrivileges } from "@/utils/adminSetup";
 import PasswordResetDialog from "@/components/admin/PasswordResetDialog";
 import { Car, Loader2 } from "lucide-react";
 
@@ -32,6 +32,10 @@ const AdminLogin = () => {
         throw new Error("Invalid admin credentials");
       }
       
+      // First sign out any existing sessions to ensure a clean login
+      await supabase.auth.signOut();
+      
+      // Now sign in with the provided credentials
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -48,39 +52,31 @@ const AdminLogin = () => {
       
       console.log("Login successful, ensuring admin metadata...");
       
-      // Ensure admin metadata flags are set
+      // Force update user metadata with admin flag
+      const { error: metadataError } = await supabase.auth.updateUser({
+        data: { is_admin: true }
+      });
+      
+      if (metadataError) {
+        console.warn("Could not update user metadata:", metadataError.message);
+      }
+      
+      // Ensure admin metadata flags are set (more comprehensive than just updateUser)
       await ensureAdminMetadata();
+      
+      // Add a small delay to allow auth state to propagate
+      await new Promise(resolve => setTimeout(resolve, 500));
       
       console.log("Checking admin privileges...");
       
       // Check if admin using the edge function
-      const response = await supabase.functions.invoke('is-admin', {
-        body: {},
-      });
+      const isAdmin = await verifyAdminPrivileges();
       
-      console.log("Admin check response:", response);
-      
-      if (response.error) {
-        console.error("Admin check error:", response.error);
-        throw new Error(`Error verifying admin privileges: ${response.error.message || 'Unknown error'}`);
-      }
-      
-      if (!response.data?.isAdmin) {
-        console.error("User is not recognized as admin:", response.data?.debug);
-        
-        // If we have debug info, use it for more detailed error
-        const debugInfo = response.data?.debug ? JSON.stringify(response.data.debug) : 'No debug info available';
-        
-        // Try one more time to set admin metadata
-        await supabase.auth.updateUser({
-          data: { is_admin: true }
-        });
-        
+      if (!isAdmin) {
+        console.error("User is not recognized as admin");
         // Sign out if still not admin after retry
-        if (!response.data?.isAdmin) {
-          await supabase.auth.signOut();
-          throw new Error(`You don't have admin privileges. Debug info: ${debugInfo}`);
-        }
+        await supabase.auth.signOut();
+        throw new Error("You don't have admin privileges. Please contact support.");
       }
       
       // Check if first login
@@ -101,6 +97,7 @@ const AdminLogin = () => {
         description: error.message,
         variant: "destructive"
       });
+      // Ensure user is signed out on error
       await supabase.auth.signOut();
     } finally {
       setIsLoading(false);
