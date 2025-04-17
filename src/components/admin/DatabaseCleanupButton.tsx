@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -34,7 +33,7 @@ const DatabaseCleanupButton = () => {
       
       for (const table of tables) {
         const { error } = await supabase
-          .from(table as any)
+          .from(table)
           .delete()
           .not('id', 'eq', 'x'); // Trick to delete all rows
           

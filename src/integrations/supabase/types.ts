@@ -150,6 +150,7 @@ export type Database = {
           monthly_discount_percentage: number | null
           owner_id: string
           price_per_day: number
+          rejection_note: string | null
           seats: string | null
           transmission: string | null
           updated_at: string | null
@@ -169,6 +170,7 @@ export type Database = {
           monthly_discount_percentage?: number | null
           owner_id: string
           price_per_day: number
+          rejection_note?: string | null
           seats?: string | null
           transmission?: string | null
           updated_at?: string | null
@@ -188,6 +190,7 @@ export type Database = {
           monthly_discount_percentage?: number | null
           owner_id?: string
           price_per_day?: number
+          rejection_note?: string | null
           seats?: string | null
           transmission?: string | null
           updated_at?: string | null

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/providers/AuthProvider";
@@ -81,8 +80,7 @@ const CarListingsTab = () => {
           created_at,
           owner_id,
           rejection_note
-        `)
-        .order('created_at', { ascending: false });
+        `);
       
       if (carsError) {
         console.error("Error fetching car listings:", carsError);

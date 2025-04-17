@@ -23,11 +23,11 @@ import DatabaseCleanupButton from "@/components/admin/DatabaseCleanupButton";
 import { verifyAdminPrivileges, ensureAdminMetadata } from "@/utils/adminSetup";
 import UsersTab from "@/components/admin/UsersTab";
 
-interface AdminDashboardProps {
-  tab?: string;
+export interface AdminDashboardProps {
+  initialTab?: string;
 }
 
-const AdminDashboard = ({ tab: initialTab }: AdminDashboardProps = {}) => {
+const AdminDashboard = ({ initialTab }: AdminDashboardProps) => {
   const { user, session } = useAuth();
   const { toast } = useToast();
   const { tab } = useParams<{ tab?: string }>();
