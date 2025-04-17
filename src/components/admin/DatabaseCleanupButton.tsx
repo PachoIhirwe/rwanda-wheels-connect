@@ -34,10 +34,13 @@ const DatabaseCleanupButton = () => {
     try {
       console.log("Starting database cleanup...");
       
-      // Directly call the edge function for a complete cleanup
+      // Pass both preserveSession flag and adminId to ensure admin session remains active
       const { data, error } = await supabase.functions.invoke('clean-database', {
         method: 'POST',
-        body: { preserveSession: true, adminId: session.user.id }
+        body: { 
+          preserveSession: true, 
+          adminId: session.user.id 
+        }
       });
       
       if (error) {
@@ -55,7 +58,8 @@ const DatabaseCleanupButton = () => {
       // Close the dialog
       setIsOpen(false);
       
-      // Reload the page to reflect changes, but without forcing a logout
+      // Reload the page to reflect changes, but with a delay to ensure toast is visible
+      // This should maintain the admin session since we're using preserveSession: true
       setTimeout(() => {
         window.location.reload();
       }, 1500);

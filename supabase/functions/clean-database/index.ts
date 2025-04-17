@@ -66,15 +66,19 @@ serve(async (req) => {
       let adminIds = [];
       if (preserveSession && adminId) {
         adminIds.push(adminId);
+        console.log(`Preserving admin with ID: ${adminId}`);
       } else {
         // Get all admin users
-        const { data: adminUsers } = await supabaseClient
+        const { data: adminUsers, error: adminError } = await supabaseClient
           .from('profiles')
           .select('id')
           .eq('user_type', 'admin');
           
-        if (adminUsers && adminUsers.length > 0) {
+        if (adminError) {
+          console.error("Error getting admin users:", adminError);
+        } else if (adminUsers && adminUsers.length > 0) {
           adminIds = adminUsers.map(user => user.id);
+          console.log(`Found ${adminIds.length} admin users to preserve`);
         }
       }
       
@@ -84,132 +88,206 @@ serve(async (req) => {
       
       // 1. Delete agreement_records
       console.log("Deleting agreement records...");
-      const { error: agreementError } = await supabaseClient.rpc('execute_sql', { 
-        sql_query: 'DELETE FROM public.agreement_records'
-      });
-      
-      if (agreementError) {
-        console.error("Error deleting agreement records:", agreementError);
-        // Try alternative approach
-        await supabaseClient
-          .from('agreement_records')
-          .delete()
-          .neq('id', '00000000-0000-0000-0000-000000000000'); // This will match all rows
-      } else {
-        console.log("Successfully deleted agreement records");
+      try {
+        const { error: agreementError } = await supabaseClient.rpc('execute_sql', { 
+          sql_query: 'DELETE FROM public.agreement_records'
+        });
+        
+        if (agreementError) {
+          console.error("Error with RPC, falling back to direct delete for agreement records:", agreementError);
+          // Fallback approach
+          const { error } = await supabaseClient
+            .from('agreement_records')
+            .delete()
+            .neq('id', '00000000-0000-0000-0000-000000000000'); // This will match all rows
+            
+          if (error) {
+            console.error("Fallback delete also failed for agreement_records:", error);
+          } else {
+            console.log("Successfully deleted agreement records using fallback method");
+          }
+        } else {
+          console.log("Successfully deleted agreement records");
+        }
+      } catch (error) {
+        console.error("Exception during agreement_records deletion:", error);
       }
       
       // 2. Delete bookings
       console.log("Deleting bookings...");
-      const { error: bookingsError } = await supabaseClient.rpc('execute_sql', { 
-        sql_query: 'DELETE FROM public.bookings'
-      });
-      
-      if (bookingsError) {
-        console.error("Error deleting bookings:", bookingsError);
-        // Try alternative approach
-        await supabaseClient
-          .from('bookings')
-          .delete()
-          .neq('id', '00000000-0000-0000-0000-000000000000');
-      } else {
-        console.log("Successfully deleted bookings");
+      try {
+        const { error: bookingsError } = await supabaseClient.rpc('execute_sql', { 
+          sql_query: 'DELETE FROM public.bookings'
+        });
+        
+        if (bookingsError) {
+          console.error("Error with RPC, falling back to direct delete for bookings:", bookingsError);
+          // Fallback approach
+          const { error } = await supabaseClient
+            .from('bookings')
+            .delete()
+            .neq('id', '00000000-0000-0000-0000-000000000000');
+            
+          if (error) {
+            console.error("Fallback delete also failed for bookings:", error);
+          } else {
+            console.log("Successfully deleted bookings using fallback method");
+          }
+        } else {
+          console.log("Successfully deleted bookings");
+        }
+      } catch (error) {
+        console.error("Exception during bookings deletion:", error);
       }
       
       // 3. Delete car_images
       console.log("Deleting car images records...");
-      const { error: carImagesError } = await supabaseClient.rpc('execute_sql', { 
-        sql_query: 'DELETE FROM public.car_images'
-      });
-      
-      if (carImagesError) {
-        console.error("Error deleting car images records:", carImagesError);
-        // Try alternative approach
-        await supabaseClient
-          .from('car_images')
-          .delete()
-          .neq('id', '00000000-0000-0000-0000-000000000000');
-      } else {
-        console.log("Successfully deleted car image records");
+      try {
+        const { error: carImagesError } = await supabaseClient.rpc('execute_sql', { 
+          sql_query: 'DELETE FROM public.car_images'
+        });
+        
+        if (carImagesError) {
+          console.error("Error with RPC, falling back to direct delete for car_images:", carImagesError);
+          // Fallback approach
+          const { error } = await supabaseClient
+            .from('car_images')
+            .delete()
+            .neq('id', '00000000-0000-0000-0000-000000000000');
+            
+          if (error) {
+            console.error("Fallback delete also failed for car_images:", error);
+          } else {
+            console.log("Successfully deleted car images using fallback method");
+          }
+        } else {
+          console.log("Successfully deleted car image records");
+        }
+      } catch (error) {
+        console.error("Exception during car_images deletion:", error);
       }
       
       // 4. Delete cars
       console.log("Deleting cars...");
-      const { error: carsError } = await supabaseClient.rpc('execute_sql', { 
-        sql_query: 'DELETE FROM public.cars'
-      });
-      
-      if (carsError) {
-        console.error("Error deleting cars:", carsError);
-        // Try alternative approach
-        await supabaseClient
-          .from('cars')
-          .delete()
-          .neq('id', '00000000-0000-0000-0000-000000000000');
-      } else {
-        console.log("Successfully deleted cars");
+      try {
+        const { error: carsError } = await supabaseClient.rpc('execute_sql', { 
+          sql_query: 'DELETE FROM public.cars'
+        });
+        
+        if (carsError) {
+          console.error("Error with RPC, falling back to direct delete for cars:", carsError);
+          // Fallback approach
+          const { error } = await supabaseClient
+            .from('cars')
+            .delete()
+            .neq('id', '00000000-0000-0000-0000-000000000000');
+            
+          if (error) {
+            console.error("Fallback delete also failed for cars:", error);
+          } else {
+            console.log("Successfully deleted cars using fallback method");
+          }
+        } else {
+          console.log("Successfully deleted cars");
+        }
+      } catch (error) {
+        console.error("Exception during cars deletion:", error);
       }
       
-      // 5. Clean limited_profiles views by truncating it
+      // 5. Clean limited_profiles views by attempting to delete from it
       console.log("Cleaning limited profiles view...");
       try {
-        await supabaseClient.rpc('execute_sql', { 
-          sql_query: `DELETE FROM public.limited_profiles`
-        });
-        console.log("Successfully cleaned limited profiles");
+        // This is a view so it might not support DELETE operations directly
+        // We'll try multiple approaches silently
+        
+        // First approach - try RPC
+        try {
+          await supabaseClient.rpc('execute_sql', { 
+            sql_query: `TRUNCATE TABLE public.limited_profiles`
+          });
+          console.log("Successfully cleaned limited profiles using TRUNCATE");
+        } catch {
+          // Silently fail and try next approach
+          try {
+            await supabaseClient.rpc('execute_sql', { 
+              sql_query: `DELETE FROM public.limited_profiles`
+            });
+            console.log("Successfully cleaned limited profiles using DELETE");
+          } catch {
+            // This is expected since it's a view, not a table
+            console.log("Note: limited_profiles is a view, not a table, so DELETE operations may not work");
+          }
+        }
       } catch (limitedProfilesError) {
-        console.warn("Error cleaning limited profiles:", limitedProfilesError);
-        // This is a non-fatal error as limited_profiles is a view
+        // This is non-fatal as limited_profiles is a view
+        console.log("Note: limited_profiles is a view that will be refreshed automatically");
       }
       
       // 6. Reset profiles (except admin)
       console.log("Resetting profiles (except admin users)...");
-      let updateQuery;
-      
-      if (adminIds.length > 0) {
-        const adminIdsParam = adminIds.map(id => `'${id}'`).join(',');
-        updateQuery = `
-          UPDATE public.profiles 
-          SET user_type = 'renter', id_verified = false, license_verified = false 
-          WHERE id NOT IN (${adminIdsParam})
-        `;
-      } else {
-        // If no admin IDs to preserve, reset all users to 'renter'
-        updateQuery = `
-          UPDATE public.profiles 
-          SET user_type = 'renter', id_verified = false, license_verified = false
-        `;
-      }
-      
-      const { error: profilesError } = await supabaseClient.rpc('execute_sql', { 
-        sql_query: updateQuery
-      });
-      
-      if (profilesError) {
-        console.error("Error resetting profiles:", profilesError);
-        // Try alternative approach
+      try {
+        let updateQuery;
+        
         if (adminIds.length > 0) {
-          // Use API to update profiles not in admin list
-          await supabaseClient
-            .from('profiles')
-            .update({
-              user_type: 'renter',
-              id_verified: false,
-              license_verified: false
-            })
-            .not('id', 'in', `(${adminIds.join(',')})`);
+          const adminIdsParam = adminIds.map(id => `'${id}'`).join(',');
+          updateQuery = `
+            UPDATE public.profiles 
+            SET user_type = 'renter', id_verified = false, license_verified = false 
+            WHERE id NOT IN (${adminIdsParam})
+          `;
         } else {
-          // Update all profiles
-          await supabaseClient
-            .from('profiles')
-            .update({
-              user_type: 'renter',
-              id_verified: false,
-              license_verified: false
-            });
+          // If no admin IDs to preserve, reset all users to 'renter'
+          updateQuery = `
+            UPDATE public.profiles 
+            SET user_type = 'renter', id_verified = false, license_verified = false
+          `;
         }
-      } else {
-        console.log("Successfully reset profiles");
+        
+        const { error: profilesError } = await supabaseClient.rpc('execute_sql', { 
+          sql_query: updateQuery
+        });
+        
+        if (profilesError) {
+          console.error("Error with RPC, falling back to direct update for profiles:", profilesError);
+          
+          // Fallback approach
+          if (adminIds.length > 0) {
+            // Use API to update profiles not in admin list
+            const { error } = await supabaseClient
+              .from('profiles')
+              .update({
+                user_type: 'renter',
+                id_verified: false,
+                license_verified: false
+              })
+              .not('id', 'in', `(${adminIds.join(',')})`);
+              
+            if (error) {
+              console.error("Fallback update also failed for profiles:", error);
+            } else {
+              console.log("Successfully reset profiles using fallback method");
+            }
+          } else {
+            // Update all profiles
+            const { error } = await supabaseClient
+              .from('profiles')
+              .update({
+                user_type: 'renter',
+                id_verified: false,
+                license_verified: false
+              });
+              
+            if (error) {
+              console.error("Fallback update also failed for profiles:", error);
+            } else {
+              console.log("Successfully reset all profiles using fallback method");
+            }
+          }
+        } else {
+          console.log("Successfully reset profiles");
+        }
+      } catch (error) {
+        console.error("Exception during profiles reset:", error);
       }
       
     } catch (sqlError) {
