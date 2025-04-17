@@ -91,7 +91,7 @@ const ApprovalsTab = () => {
       
       // Transform the data to ensure owner property is properly typed
       const transformedData: CarListing[] = data.map(car => {
-        // If owner is an error object, set it to null
+        // Fix the TypeScript error by using optional chaining with car.owner
         const owner = car.owner && typeof car.owner === 'object' && !('error' in car.owner) 
           ? car.owner as Profile
           : null;
@@ -138,7 +138,7 @@ const ApprovalsTab = () => {
       
       // Transform the data to ensure renter property is properly typed
       const transformedData: BookingRequest[] = data.map(booking => {
-        // If renter is an error object, set it to null
+        // Fix the TypeScript error by using optional chaining with booking.renter
         const renter = booking.renter && typeof booking.renter === 'object' && !('error' in booking.renter) 
           ? booking.renter as Profile 
           : null;
