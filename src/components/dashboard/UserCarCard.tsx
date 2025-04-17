@@ -29,20 +29,26 @@ const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
   const { toast } = useToast();
   const [localCarStatus, setLocalCarStatus] = useState<boolean | null>(car.available);
   
-  // Create a robust car status synchronizer
+  // Create a robust car status synchronizer with throttled polling
   const syncCarStatus = useCallback(async () => {
     try {
       console.log(`Syncing car status for car ID: ${car.id}`);
       const { data, error } = await supabase
         .from('cars')
-        .select('available, rejection_note')
+        .select('available, rejection_note, updated_at')
         .eq('id', car.id)
         .single();
       
       if (!error && data) {
         console.log(`Car ${car.id} latest status:`, data.available);
-        if (data.available !== localCarStatus) {
+        
+        // Only update if the status has changed or update timestamp is newer
+        const carUpdatedAt = new Date(car.updated_at).getTime();
+        const dataUpdatedAt = new Date(data.updated_at).getTime();
+        
+        if (data.available !== localCarStatus || dataUpdatedAt > carUpdatedAt) {
           setLocalCarStatus(data.available);
+          
           // If status changed from pending/rejected to approved, show success toast
           if (data.available === true && (car.available === null || car.available === false)) {
             toast({
@@ -56,16 +62,17 @@ const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
     } catch (error) {
       console.error("Error fetching latest car status:", error);
     }
-  }, [car.id, car.available, localCarStatus, toast]);
+  }, [car.id, car.available, car.updated_at, localCarStatus, toast]);
   
-  // Initial sync on mount
+  // Initial sync on mount and setup refresh interval
   useEffect(() => {
+    // Immediate first sync
     syncCarStatus();
     
     // Set up interval to periodically check car status
     const intervalId = setInterval(() => {
       syncCarStatus();
-    }, 60000); // Check every minute
+    }, 30000); // Check every 30 seconds
     
     return () => clearInterval(intervalId);
   }, [syncCarStatus]);

@@ -1,5 +1,5 @@
 
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { useEffect, useState, useCallback, useRef } from "react";
 import UserDashboardLayout from "@/components/layout/UserDashboardLayout";
 import UserDashboardStats from "@/components/dashboard/UserDashboardStats";
@@ -15,7 +15,6 @@ const UserDashboard = () => {
   const [lastRefreshTime, setLastRefreshTime] = useState(0);
   const initialMount = useRef(true);
   const refreshInProgress = useRef(false);
-  const navigate = useNavigate();
   const { toast } = useToast();
 
   // Implement a controlled refresh function with error handling, rate limiting and debouncing
@@ -25,9 +24,9 @@ const UserDashboard = () => {
       return;
     }
     
-    // Prevent refreshing too frequently (60 second minimum between refreshes)
+    // Prevent refreshing too frequently (10 second minimum between refreshes)
     const now = Date.now();
-    if (now - lastRefreshTime < 60000 && lastRefreshTime > 0) {
+    if (now - lastRefreshTime < 10000 && lastRefreshTime > 0) {
       return;
     }
     
@@ -70,7 +69,7 @@ const UserDashboard = () => {
           setTimeout(() => {
             // Only refresh data once on initial load
             safeRefreshData();
-          }, 500);
+          }, 800); 
         } catch (error) {
           console.error("Dashboard initialization error:", error);
         }

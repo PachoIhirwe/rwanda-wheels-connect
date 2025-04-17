@@ -117,7 +117,7 @@ const Search = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [location, fromDate, toDate, fetchSuggestedCars, fetchAttempts]);
+  }, [location, fetchAttempts, fetchSuggestedCars]);
   
   // Reset fetch attempts when search params change
   useEffect(() => {

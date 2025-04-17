@@ -19,7 +19,7 @@ const LoadingCard = ({
   useEffect(() => {
     const timer = setTimeout(() => {
       setShowMessage(true);
-    }, 500);
+    }, 800); // Increased delay to 800ms
     
     return () => clearTimeout(timer);
   }, []);

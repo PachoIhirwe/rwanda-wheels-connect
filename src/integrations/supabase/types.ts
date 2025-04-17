@@ -265,6 +265,10 @@ export type Database = {
       }
     }
     Functions: {
+      can_update_car_status: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       is_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean

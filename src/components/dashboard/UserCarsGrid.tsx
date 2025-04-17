@@ -25,7 +25,7 @@ const UserCarsGrid = ({ cars, isLoading, onRefresh }: UserCarsGridProps) => {
     if (isLoading) {
       timer = setTimeout(() => {
         setShowLoading(true);
-      }, 300); // Only show loading state after 300ms of loading
+      }, 500); // Increased delay to 500ms to reduce flickering
     } else {
       setShowLoading(false);
     }
@@ -41,7 +41,7 @@ const UserCarsGrid = ({ cars, isLoading, onRefresh }: UserCarsGridProps) => {
   }
   
   if (showLoading) {
-    return <LoadingCard message="Loading your cars..." />;
+    return <LoadingCard message="Loading your cars..." className="animate-pulse" />;
   }
 
   return (
