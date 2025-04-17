@@ -34,35 +34,7 @@ const DatabaseCleanupButton = () => {
     try {
       console.log("Starting database cleanup...");
       
-      // First, directly delete from each table to ensure immediate cleanup
-      const tables: TableName[] = ['agreement_records', 'bookings', 'car_images', 'cars'];
-      
-      for (const table of tables) {
-        const { error } = await supabase
-          .from(table)
-          .delete()
-          .neq('id', 'x'); // Trick to delete all rows
-          
-        if (error) {
-          console.warn(`Warning: Direct delete from ${table} failed:`, error);
-        } else {
-          console.log(`Successfully cleared ${table} table directly`);
-        }
-      }
-      
-      // Handle limited_profiles view separately
-      const { error: limitedProfilesError } = await supabase
-        .from('limited_profiles' as ViewName)
-        .delete()
-        .neq('id', 'x');
-        
-      if (limitedProfilesError) {
-        console.warn(`Warning: Direct delete from limited_profiles failed:`, limitedProfilesError);
-      } else {
-        console.log(`Successfully cleared limited_profiles view directly`);
-      }
-      
-      // Then call the function for more thorough cleanup
+      // Directly call the edge function for a complete cleanup
       const { data, error } = await supabase.functions.invoke('clean-database', {
         method: 'POST',
         body: {}
