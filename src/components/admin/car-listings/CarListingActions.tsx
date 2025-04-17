@@ -39,7 +39,7 @@ const CarListingActions = ({
           <Button 
             variant="outline" 
             size="sm" 
-            className="h-8 w-8 p-0 text-green-700"
+            className="h-8 w-8 p-0 bg-green-50 hover:bg-green-100 text-green-700 border-green-200"
             onClick={() => handleApproveReject(listing.id, true)}
             disabled={isProcessing}
             title="Approve listing"
@@ -53,7 +53,7 @@ const CarListingActions = ({
           <Button 
             variant="outline" 
             size="sm" 
-            className="h-8 w-8 p-0 text-red-700"
+            className="h-8 w-8 p-0 bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
             onClick={() => handleApproveReject(listing.id, false)}
             disabled={isProcessing}
             title="Reject listing"
