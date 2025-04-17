@@ -91,10 +91,19 @@ const ApprovalsTab = () => {
       
       // Transform the data to ensure owner property is properly typed
       const transformedData: CarListing[] = data.map(car => {
-        // Fix the TypeScript error by using optional chaining with car.owner
-        const owner = car.owner && typeof car.owner === 'object' && !('error' in car.owner) 
-          ? car.owner as Profile
-          : null;
+        let owner: Profile | null = null;
+        
+        // Safely check if owner exists and is a valid object
+        if (car.owner && 
+            typeof car.owner === 'object' && 
+            car.owner !== null &&
+            !('error' in car.owner)) {
+          owner = {
+            first_name: car.owner.first_name || '',
+            last_name: car.owner.last_name || '',
+            email: car.owner.email || ''
+          };
+        }
           
         return {
           ...car,
@@ -138,10 +147,19 @@ const ApprovalsTab = () => {
       
       // Transform the data to ensure renter property is properly typed
       const transformedData: BookingRequest[] = data.map(booking => {
-        // Fix the TypeScript error by using optional chaining with booking.renter
-        const renter = booking.renter && typeof booking.renter === 'object' && !('error' in booking.renter) 
-          ? booking.renter as Profile 
-          : null;
+        let renter: Profile | null = null;
+        
+        // Safely check if renter exists and is a valid object
+        if (booking.renter && 
+            typeof booking.renter === 'object' && 
+            booking.renter !== null &&
+            !('error' in booking.renter)) {
+          renter = {
+            first_name: booking.renter.first_name || '',
+            last_name: booking.renter.last_name || '',
+            email: booking.renter.email || ''
+          };
+        }
           
         return {
           ...booking,
