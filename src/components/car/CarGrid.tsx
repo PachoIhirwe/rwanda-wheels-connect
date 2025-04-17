@@ -76,7 +76,7 @@ const CarGrid = ({
         {displayedCars.map(car => (
           <CarCard
             key={car.id}
-            id={car.id}
+            id={parseInt(car.id) || 0} // Convert string ID to number, defaulting to 0 if conversion fails
             title={car.title}
             location={car.location}
             price={car.price}
