@@ -34,10 +34,11 @@ export function useCarApprovals() {
         if (car.owner && 
             typeof car.owner === 'object') {
           // Create a new object with default empty strings for any missing properties
+          const ownerData = car.owner as Record<string, any>;
           owner = {
-            first_name: car.owner && typeof car.owner === 'object' ? (car.owner.first_name || '') : '',
-            last_name: car.owner && typeof car.owner === 'object' ? (car.owner.last_name || '') : '',
-            email: car.owner && typeof car.owner === 'object' ? (car.owner.email || '') : ''
+            first_name: ownerData.first_name || '',
+            last_name: ownerData.last_name || '',
+            email: ownerData.email || ''
           };
         }
           
@@ -96,10 +97,11 @@ export function useBookingApprovals() {
         if (booking.renter && 
             typeof booking.renter === 'object') {
           // Create a new object with default empty strings for any missing properties
+          const renterData = booking.renter as Record<string, any>;
           renter = {
-            first_name: booking.renter && typeof booking.renter === 'object' ? (booking.renter.first_name || '') : '',
-            last_name: booking.renter && typeof booking.renter === 'object' ? (booking.renter.last_name || '') : '',
-            email: booking.renter && typeof booking.renter === 'object' ? (booking.renter.email || '') : ''
+            first_name: renterData.first_name || '',
+            last_name: renterData.last_name || '',
+            email: renterData.email || ''
           };
         }
           
