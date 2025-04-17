@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "@/components/layout/Layout";
@@ -140,7 +139,7 @@ const ListYourCar = () => {
         variant: "default",
       });
       
-      // Redirect to dashboard instead of car details page
+      // Redirect to dashboard
       navigate("/dashboard");
     } catch (error: any) {
       console.error('Error submitting car listing:', error);

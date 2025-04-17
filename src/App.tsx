@@ -155,6 +155,8 @@ function App() {
               <Route index element={<AdminDashboard />} />
               <Route path=":tab" element={<AdminDashboard />} />
             </Route>
+            {/* Handle old routes that might cause 404s */}
+            <Route path="/cars/:id" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <Toaster />
