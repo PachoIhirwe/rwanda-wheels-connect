@@ -9,6 +9,7 @@ export function useCarApprovals() {
 
   const fetchPendingCars = async () => {
     setIsLoading(true);
+    console.log("Fetching pending cars...");
     try {
       // Get cars with available=null (pending approval)
       const { data, error } = await supabase
@@ -24,7 +25,12 @@ export function useCarApprovals() {
         .is('available', null)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+        console.error("Error fetching pending cars:", error);
+        throw error;
+      }
+      
+      console.log(`Fetched ${data?.length || 0} pending cars`);
       
       // Transform the data to ensure owner property is properly typed
       const transformedData: CarListing[] = data.map(car => {
@@ -49,6 +55,7 @@ export function useCarApprovals() {
         } as CarListing;
       });
       
+      console.log("Transformed car data:", transformedData);
       setPendingCars(transformedData);
     } catch (error) {
       console.error('Error fetching pending car listings:', error);
@@ -66,6 +73,7 @@ export function useBookingApprovals() {
 
   const fetchPendingBookings = async () => {
     setIsLoading(true);
+    console.log("Fetching pending bookings...");
     try {
       // Get bookings with status=pending
       const { data, error } = await supabase
@@ -87,7 +95,12 @@ export function useBookingApprovals() {
         .eq('status', 'pending')
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+        console.error("Error fetching pending bookings:", error);
+        throw error;
+      }
+      
+      console.log(`Fetched ${data?.length || 0} pending bookings`);
       
       // Transform the data to ensure renter property is properly typed
       const transformedData: BookingRequest[] = data.map(booking => {
@@ -115,6 +128,7 @@ export function useBookingApprovals() {
         } as BookingRequest;
       });
       
+      console.log("Transformed booking data:", transformedData);
       setPendingBookings(transformedData);
     } catch (error) {
       console.error('Error fetching pending bookings:', error);

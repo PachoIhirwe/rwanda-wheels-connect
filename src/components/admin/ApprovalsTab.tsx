@@ -23,6 +23,17 @@ const ApprovalsTab = () => {
   const { pendingCars, isLoading: carsLoading, fetchPendingCars } = useCarApprovals();
   const { pendingBookings, isLoading: bookingsLoading, fetchPendingBookings } = useBookingApprovals();
 
+  // Fetch data on component mount
+  useEffect(() => {
+    // Initial data fetch
+    if (activeTab === 'cars') {
+      fetchPendingCars();
+    } else {
+      fetchPendingBookings();
+    }
+  }, []);
+
+  // Fetch data when tab changes
   useEffect(() => {
     if (activeTab === 'cars') {
       fetchPendingCars();
