@@ -28,6 +28,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const [initialLoadComplete, setInitialLoadComplete] = useState(false);
+  // Track if this is the initial page load
+  const [isInitialPageLoad, setIsInitialPageLoad] = useState(true);
 
   useEffect(() => {
     console.log("AuthProvider initializing...");
@@ -72,7 +74,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
           // Only show toast for explicit sign in/out actions, not on page refresh or initial load
           // And only after initial load is complete
-          if (initialLoadComplete) {
+          if (initialLoadComplete && !isInitialPageLoad) {
             if (event === 'SIGNED_IN') {
               toast({
                 title: 'Signed in successfully',
@@ -84,6 +86,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 description: 'You have been signed out successfully.',
               });
             }
+          }
+          
+          // After handling the first auth state change, mark initial page load as complete
+          if (isInitialPageLoad) {
+            setIsInitialPageLoad(false);
           }
         }
       ).data.subscription;
