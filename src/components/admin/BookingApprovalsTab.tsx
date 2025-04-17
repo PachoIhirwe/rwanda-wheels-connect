@@ -9,30 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Info, CheckCircle2, XCircle } from "lucide-react";
-
-interface Profile {
-  first_name: string;
-  last_name: string;
-  email: string;
-}
-
-interface BookingRequest {
-  id: string;
-  car_id: string;
-  renter_id: string;
-  start_date: string;
-  end_date: string;
-  total_price: number;
-  status: string;
-  created_at: string;
-  car: {
-    make: string;
-    model: string;
-    year: number;
-    image_url: string | null;
-  };
-  renter: Profile | null;
-}
+import { BookingRequest } from "@/types/admin";
 
 interface BookingApprovalsTabProps {
   pendingBookings: BookingRequest[];

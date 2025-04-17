@@ -8,26 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import RejectionDialog from "./RejectionDialog";
-
-interface Profile {
-  first_name: string;
-  last_name: string;
-  email: string;
-}
-
-interface CarListing {
-  id: string;
-  make: string;
-  model: string;
-  year: number;
-  owner_id: string;
-  created_at: string;
-  image_url: string | null;
-  price_per_day: number;
-  location: string;
-  available: boolean | null;
-  owner: Profile | null;
-}
+import { CarListing } from "@/types/admin";
 
 interface CarApprovalsTabProps {
   pendingCars: CarListing[];
