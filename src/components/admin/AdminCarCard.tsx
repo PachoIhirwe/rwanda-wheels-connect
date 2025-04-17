@@ -50,6 +50,14 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
     return new Date(dateString).toLocaleDateString();
   };
   
+  // Get owner name safely
+  const ownerName = car.owner 
+    ? `${car.owner.first_name} ${car.owner.last_name}`
+    : 'Unknown Owner';
+  
+  // Get owner email safely
+  const ownerEmail = car.owner?.email || 'No email available';
+  
   return (
     <Card key={car.id} className="overflow-hidden">
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -83,13 +91,11 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
             </div>
             <div>
               <p className="text-sm font-medium">Owner</p>
-              <p className="text-sm text-muted-foreground">
-                {car.owner ? `${car.owner.first_name} ${car.owner.last_name}` : 'Unknown Owner'}
-              </p>
+              <p className="text-sm text-muted-foreground">{ownerName}</p>
             </div>
             <div>
               <p className="text-sm font-medium">Contact</p>
-              <p className="text-sm text-muted-foreground">{car.owner?.email || 'No email available'}</p>
+              <p className="text-sm text-muted-foreground">{ownerEmail}</p>
             </div>
           </div>
           <div className="mt-auto flex space-x-3">

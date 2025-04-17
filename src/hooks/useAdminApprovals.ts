@@ -33,8 +33,9 @@ export function useCarApprovals() {
         // Safely check if owner exists and is a valid object
         if (car.owner && 
             typeof car.owner === 'object' && 
-            car.owner !== null &&
-            !('error' in car.owner)) {
+            'first_name' in car.owner && 
+            'last_name' in car.owner && 
+            'email' in car.owner) {
           owner = {
             first_name: car.owner.first_name || '',
             last_name: car.owner.last_name || '',
@@ -96,8 +97,9 @@ export function useBookingApprovals() {
         // Safely check if renter exists and is a valid object
         if (booking.renter && 
             typeof booking.renter === 'object' && 
-            booking.renter !== null &&
-            !('error' in booking.renter)) {
+            'first_name' in booking.renter && 
+            'last_name' in booking.renter && 
+            'email' in booking.renter) {
           renter = {
             first_name: booking.renter.first_name || '',
             last_name: booking.renter.last_name || '',

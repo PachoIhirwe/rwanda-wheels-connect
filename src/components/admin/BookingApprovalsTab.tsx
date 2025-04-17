@@ -117,75 +117,79 @@ const BookingApprovalsTab = ({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {pendingBookings.map((booking) => (
-          <TableRow key={booking.id}>
-            <TableCell>
-              <div className="flex items-center space-x-3">
-                <div className="h-10 w-10 rounded overflow-hidden bg-muted">
-                  <img
-                    src={booking.car?.image_url || "https://via.placeholder.com/40"}
-                    alt={`${booking.car?.make} ${booking.car?.model}`}
-                    className="h-full w-full object-cover"
-                  />
+        {pendingBookings.map((booking) => {
+          // Get renter name safely
+          const renterName = booking.renter 
+            ? `${booking.renter.first_name} ${booking.renter.last_name}` 
+            : 'Unknown User';
+            
+          // Get renter email safely  
+          const renterEmail = booking.renter?.email || 'No email available';
+          
+          return (
+            <TableRow key={booking.id}>
+              <TableCell>
+                <div className="flex items-center space-x-3">
+                  <div className="h-10 w-10 rounded overflow-hidden bg-muted">
+                    <img
+                      src={booking.car?.image_url || "https://via.placeholder.com/40"}
+                      alt={`${booking.car?.make} ${booking.car?.model}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <p className="font-medium">{booking.car?.make} {booking.car?.model}</p>
+                    <p className="text-xs text-muted-foreground">{booking.car?.year}</p>
+                  </div>
                 </div>
+              </TableCell>
+              <TableCell>
                 <div>
-                  <p className="font-medium">{booking.car?.make} {booking.car?.model}</p>
-                  <p className="text-xs text-muted-foreground">{booking.car?.year}</p>
+                  <p>{renterName}</p>
+                  <p className="text-xs text-muted-foreground">{renterEmail}</p>
                 </div>
-              </div>
-            </TableCell>
-            <TableCell>
-              <div>
-                <p>
-                  {booking.renter 
-                    ? `${booking.renter.first_name} ${booking.renter.last_name}` 
-                    : 'Unknown User'}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {booking.renter?.email || 'No email available'}
-                </p>
-              </div>
-            </TableCell>
-            <TableCell>
-              <div>
-                <p className="text-xs text-muted-foreground">From</p>
-                <p className="font-medium">{formatDate(booking.start_date)}</p>
-                <p className="text-xs text-muted-foreground mt-1">To</p>
-                <p className="font-medium">{formatDate(booking.end_date)}</p>
-              </div>
-            </TableCell>
-            <TableCell>
-              <p className="font-medium">RWF {booking.total_price.toLocaleString()}</p>
-            </TableCell>
-            <TableCell>
-              <p>{formatDate(booking.created_at)}</p>
-            </TableCell>
-            <TableCell className="text-right">
-              <div className="flex justify-end space-x-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleApproveBooking(booking.id)}
-                  disabled={isProcessing}
-                  className="text-green-600 border-green-600 hover:bg-green-50"
-                >
-                  <CheckCircle2 className="mr-1 h-3 w-3" />
-                  Approve
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRejectBooking(booking.id)}
-                  disabled={isProcessing}
-                  className="text-destructive border-destructive hover:bg-red-50"
-                >
-                  <XCircle className="mr-1 h-3 w-3" />
-                  Reject
-                </Button>
-              </div>
-            </TableCell>
-          </TableRow>
-        ))}
+              </TableCell>
+              <TableCell>
+                <div>
+                  <p className="text-xs text-muted-foreground">From</p>
+                  <p className="font-medium">{formatDate(booking.start_date)}</p>
+                  <p className="text-xs text-muted-foreground mt-1">To</p>
+                  <p className="font-medium">{formatDate(booking.end_date)}</p>
+                </div>
+              </TableCell>
+              <TableCell>
+                <p className="font-medium">RWF {booking.total_price.toLocaleString()}</p>
+              </TableCell>
+              <TableCell>
+                <p>{formatDate(booking.created_at)}</p>
+              </TableCell>
+              <TableCell className="text-right">
+                <div className="flex justify-end space-x-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleApproveBooking(booking.id)}
+                    disabled={isProcessing}
+                    className="text-green-600 border-green-600 hover:bg-green-50"
+                  >
+                    <CheckCircle2 className="mr-1 h-3 w-3" />
+                    Approve
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleRejectBooking(booking.id)}
+                    disabled={isProcessing}
+                    className="text-destructive border-destructive hover:bg-red-50"
+                  >
+                    <XCircle className="mr-1 h-3 w-3" />
+                    Reject
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
