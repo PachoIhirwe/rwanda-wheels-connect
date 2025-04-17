@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -39,6 +38,12 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, CheckCircle2, XCircle, Info, Car, Calendar } from "lucide-react";
 
+interface Profile {
+  first_name: string;
+  last_name: string;
+  email: string;
+}
+
 interface CarListing {
   id: string;
   make: string;
@@ -46,15 +51,11 @@ interface CarListing {
   year: number;
   owner_id: string;
   created_at: string;
-  image_url: string;
+  image_url: string | null;
   price_per_day: number;
   location: string;
   available: boolean | null;
-  owner: {
-    first_name: string;
-    last_name: string;
-    email: string;
-  };
+  owner: Profile | null;
 }
 
 interface BookingRequest {
@@ -70,13 +71,9 @@ interface BookingRequest {
     make: string;
     model: string;
     year: number;
-    image_url: string;
+    image_url: string | null;
   };
-  renter: {
-    first_name: string;
-    last_name: string;
-    email: string;
-  };
+  renter: Profile | null;
 }
 
 const ApprovalsTab = () => {
@@ -118,7 +115,21 @@ const ApprovalsTab = () => {
 
       if (error) throw error;
       
-      setPendingCars(data || []);
+      // Transform the data to ensure owner property is properly typed
+      const transformedData: CarListing[] = data.map(car => {
+        // If owner is an error object, set it to null
+        const owner = car.owner && typeof car.owner === 'object' && !('error' in car.owner) 
+          ? car.owner as Profile
+          : null;
+          
+        return {
+          ...car,
+          owner,
+          image_url: car.image_url || null
+        } as CarListing;
+      });
+      
+      setPendingCars(transformedData);
     } catch (error) {
       console.error('Error fetching pending car listings:', error);
       toast({
@@ -156,7 +167,24 @@ const ApprovalsTab = () => {
 
       if (error) throw error;
       
-      setPendingBookings(data || []);
+      // Transform the data to ensure renter property is properly typed
+      const transformedData: BookingRequest[] = data.map(booking => {
+        // If renter is an error object, set it to null
+        const renter = booking.renter && typeof booking.renter === 'object' && !('error' in booking.renter) 
+          ? booking.renter as Profile 
+          : null;
+          
+        return {
+          ...booking,
+          renter,
+          car: {
+            ...booking.car,
+            image_url: booking.car?.image_url || null
+          }
+        } as BookingRequest;
+      });
+      
+      setPendingBookings(transformedData);
     } catch (error) {
       console.error('Error fetching pending bookings:', error);
       toast({
@@ -377,12 +405,12 @@ const ApprovalsTab = () => {
                           <div>
                             <p className="text-sm font-medium">Owner</p>
                             <p className="text-sm text-muted-foreground">
-                              {car.owner?.first_name} {car.owner?.last_name}
+                              {car.owner ? `${car.owner.first_name} ${car.owner.last_name}` : 'Unknown Owner'}
                             </p>
                           </div>
                           <div>
                             <p className="text-sm font-medium">Contact</p>
-                            <p className="text-sm text-muted-foreground">{car.owner?.email}</p>
+                            <p className="text-sm text-muted-foreground">{car.owner?.email || 'No email available'}</p>
                           </div>
                         </div>
                         <div className="mt-auto flex space-x-3">
@@ -457,8 +485,14 @@ const ApprovalsTab = () => {
                       </TableCell>
                       <TableCell>
                         <div>
-                          <p>{booking.renter?.first_name} {booking.renter?.last_name}</p>
-                          <p className="text-xs text-muted-foreground">{booking.renter?.email}</p>
+                          <p>
+                            {booking.renter 
+                              ? `${booking.renter.first_name} ${booking.renter.last_name}` 
+                              : 'Unknown User'}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {booking.renter?.email || 'No email available'}
+                          </p>
                         </div>
                       </TableCell>
                       <TableCell>
