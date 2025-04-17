@@ -32,14 +32,15 @@ const DatabaseCleanupButton = () => {
     setIsLoading(true);
     
     try {
-      console.log("Starting database cleanup...");
+      console.log("Starting complete database cleanup...");
       
       // Pass both preserveSession flag and adminId to ensure admin session remains active
       const { data, error } = await supabase.functions.invoke('clean-database', {
         method: 'POST',
         body: { 
           preserveSession: true, 
-          adminId: session.user.id 
+          adminId: session.user.id,
+          completeReset: true // New flag for complete reset including all users except admin
         }
       });
       
@@ -52,7 +53,7 @@ const DatabaseCleanupButton = () => {
       
       toast({
         title: "Success",
-        description: "Database cleaned successfully. All listings and user data have been removed.",
+        description: "Database reset successful. All listings, bookings, users, and stats have been reset.",
       });
       
       // Close the dialog
@@ -91,10 +92,10 @@ const DatabaseCleanupButton = () => {
       <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear Database</AlertDialogTitle>
+            <AlertDialogTitle>Reset Database</AlertDialogTitle>
             <AlertDialogDescription>
-              This action will remove all car listings, bookings, and user data (except the admin account).
-              This action cannot be undone.
+              This action will completely reset the system by removing all car listings, bookings, users (except admin), 
+              and resetting all statistics. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -110,10 +111,10 @@ const DatabaseCleanupButton = () => {
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Clearing...
+                  Resetting...
                 </>
               ) : (
-                "Clear All Data"
+                "Reset Database"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -1,9 +1,95 @@
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Car, Users, CreditCard, BarChart3 } from "lucide-react";
+import { Car, Users, CreditCard, BarChart3, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 const AdminStats = () => {
+  const [isLoading, setIsLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalCars: 0,
+    totalUsers: 0,
+    totalRevenue: 0,
+    totalBookings: 0,
+    carGrowth: 0,
+    userGrowth: 0,
+    revenueGrowth: 0,
+    bookingGrowth: 0
+  });
+
+  useEffect(() => {
+    fetchStats();
+  }, []);
+
+  const fetchStats = async () => {
+    setIsLoading(true);
+    try {
+      // Fetch total cars count
+      const { count: carsCount, error: carsError } = await supabase
+        .from('cars')
+        .select('*', { count: 'exact', head: true });
+
+      if (carsError) throw carsError;
+
+      // Fetch total users count (excluding admins)
+      const { count: usersCount, error: usersError } = await supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .neq('user_type', 'admin');
+
+      if (usersError) throw usersError;
+
+      // Fetch bookings data for revenue calculation
+      const { data: bookingsData, error: bookingsError } = await supabase
+        .from('bookings')
+        .select('total_price');
+
+      if (bookingsError) throw bookingsError;
+
+      // Calculate total revenue
+      const totalRevenue = bookingsData.reduce((sum, booking) => sum + (booking.total_price || 0), 0);
+      
+      // Get total bookings count
+      const { count: bookingsCount, error: bookingsCountError } = await supabase
+        .from('bookings')
+        .select('*', { count: 'exact', head: true });
+
+      if (bookingsCountError) throw bookingsCountError;
+
+      // Set the stats
+      setStats({
+        totalCars: carsCount || 0,
+        totalUsers: usersCount || 0,
+        totalRevenue: totalRevenue || 0,
+        totalBookings: bookingsCount || 0,
+        // For now, set growth metrics to 0
+        carGrowth: 0,
+        userGrowth: 0,
+        revenueGrowth: 0,
+        bookingGrowth: 0
+      });
+
+    } catch (error) {
+      console.error("Error fetching admin stats:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+        {[1, 2, 3, 4].map((i) => (
+          <Card key={i}>
+            <CardContent className="flex items-center justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
       <Card>
@@ -12,9 +98,9 @@ const AdminStats = () => {
           <Car className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">152</div>
+          <div className="text-2xl font-bold">{stats.totalCars}</div>
           <p className="text-xs text-muted-foreground">
-            +12 from last month
+            {stats.carGrowth > 0 ? `+${stats.carGrowth} from last month` : "No change from last month"}
           </p>
         </CardContent>
       </Card>
@@ -25,9 +111,9 @@ const AdminStats = () => {
           <Users className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">1,234</div>
+          <div className="text-2xl font-bold">{stats.totalUsers}</div>
           <p className="text-xs text-muted-foreground">
-            +89 from last month
+            {stats.userGrowth > 0 ? `+${stats.userGrowth} from last month` : "No change from last month"}
           </p>
         </CardContent>
       </Card>
@@ -38,9 +124,9 @@ const AdminStats = () => {
           <CreditCard className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">RWF 6.7M</div>
+          <div className="text-2xl font-bold">RWF {stats.totalRevenue.toLocaleString()}</div>
           <p className="text-xs text-muted-foreground">
-            +21.8% from last month
+            {stats.revenueGrowth > 0 ? `+${stats.revenueGrowth}% from last month` : "No change from last month"}
           </p>
         </CardContent>
       </Card>
@@ -51,9 +137,9 @@ const AdminStats = () => {
           <BarChart3 className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">312</div>
+          <div className="text-2xl font-bold">{stats.totalBookings}</div>
           <p className="text-xs text-muted-foreground">
-            +28 from last month
+            {stats.bookingGrowth > 0 ? `+${stats.bookingGrowth} from last month` : "No change from last month"}
           </p>
         </CardContent>
       </Card>

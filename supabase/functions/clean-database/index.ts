@@ -18,10 +18,12 @@ serve(async (req) => {
     const requestData = await req.json();
     const preserveSession = requestData.preserveSession === true;
     const adminId = requestData.adminId || null;
+    const completeReset = requestData.completeReset === true;
 
     console.log("Starting database cleanup with parameters:", {
       preserveSession,
-      adminId
+      adminId,
+      completeReset
     });
     
     // Create a Supabase client with service role key for full admin access
@@ -30,7 +32,7 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     )
 
-    console.log("Starting database cleanup with service role...");
+    console.log("Starting complete database reset with service role...");
     
     // Delete all car images from storage
     try {
@@ -85,7 +87,7 @@ serve(async (req) => {
       console.log("Admin users to preserve:", adminIds);
       
       // DELETE IN ORDER: agreement_records -> bookings -> car_images -> cars
-      
+
       // 1. Delete agreement_records
       console.log("Deleting agreement records...");
       try {
@@ -223,71 +225,144 @@ serve(async (req) => {
         console.log("Note: limited_profiles is a view that will be refreshed automatically");
       }
       
-      // 6. Reset profiles (except admin)
-      console.log("Resetting profiles (except admin users)...");
-      try {
-        let updateQuery;
-        
-        if (adminIds.length > 0) {
+      // 6. Handle profiles differently based on completeReset flag
+      if (completeReset) {
+        console.log("Performing complete reset of all users except admin...");
+        // For complete reset, delete all non-admin profiles
+        try {
           const adminIdsParam = adminIds.map(id => `'${id}'`).join(',');
-          updateQuery = `
-            UPDATE public.profiles 
-            SET user_type = 'renter', id_verified = false, license_verified = false 
+          const deleteProfilesQuery = `
+            DELETE FROM public.profiles 
             WHERE id NOT IN (${adminIdsParam})
           `;
-        } else {
-          // If no admin IDs to preserve, reset all users to 'renter'
-          updateQuery = `
-            UPDATE public.profiles 
-            SET user_type = 'renter', id_verified = false, license_verified = false
-          `;
-        }
-        
-        const { error: profilesError } = await supabaseClient.rpc('execute_sql', { 
-          sql_query: updateQuery
-        });
-        
-        if (profilesError) {
-          console.error("Error with RPC, falling back to direct update for profiles:", profilesError);
           
-          // Fallback approach
-          if (adminIds.length > 0) {
-            // Use API to update profiles not in admin list
+          const { error: deleteProfilesError } = await supabaseClient.rpc('execute_sql', { 
+            sql_query: deleteProfilesQuery
+          });
+          
+          if (deleteProfilesError) {
+            console.error("Error with RPC, falling back to direct delete for profiles:", deleteProfilesError);
+            
+            // Fallback approach - delete all non-admin profiles
             const { error } = await supabaseClient
               .from('profiles')
-              .update({
-                user_type: 'renter',
-                id_verified: false,
-                license_verified: false
-              })
-              .not('id', 'in', `(${adminIds.join(',')})`);
+              .delete()
+              .not('id', 'in', adminIds);
               
             if (error) {
-              console.error("Fallback update also failed for profiles:", error);
+              console.error("Fallback delete also failed for profiles:", error);
             } else {
-              console.log("Successfully reset profiles using fallback method");
+              console.log("Successfully deleted non-admin profiles using fallback method");
             }
           } else {
-            // Update all profiles
-            const { error } = await supabaseClient
-              .from('profiles')
-              .update({
-                user_type: 'renter',
-                id_verified: false,
-                license_verified: false
-              });
+            console.log("Successfully deleted non-admin profiles");
+          }
+        } catch (error) {
+          console.error("Exception during profiles deletion:", error);
+        }
+        
+        // Also attempt to delete actual users from auth schema (except admins)
+        // Note: This may require additional permissions and might not work in all environments
+        try {
+          for (const adminId of adminIds) {
+            console.log(`Preserving admin user with ID: ${adminId}`);
+            
+            try {
+              // Get all non-admin users
+              const { data: users, error: usersError } = await supabaseClient.auth.admin.listUsers();
               
-            if (error) {
-              console.error("Fallback update also failed for profiles:", error);
-            } else {
-              console.log("Successfully reset all profiles using fallback method");
+              if (usersError) {
+                console.error("Error listing users:", usersError);
+                continue;
+              }
+              
+              if (users && users.users) {
+                // Delete each non-admin user from auth schema
+                for (const user of users.users) {
+                  if (!adminIds.includes(user.id)) {
+                    try {
+                      await supabaseClient.auth.admin.deleteUser(user.id);
+                      console.log(`Deleted user ${user.id} from auth schema`);
+                    } catch (deleteError) {
+                      console.error(`Error deleting user ${user.id}:`, deleteError);
+                    }
+                  }
+                }
+              }
+            } catch (error) {
+              console.error("Error processing users:", error);
             }
           }
-        } else {
-          console.log("Successfully reset profiles");
+        } catch (authError) {
+          console.warn("Auth cleanup error (non-fatal):", authError);
         }
-      } catch (error) {
-        console.error("Exception during profiles reset:", error);
+      } else {
+        // Just reset profiles (except admin) to default values
+        console.log("Resetting profiles (except admin users)...");
+        try {
+          let updateQuery;
+          
+          if (adminIds.length > 0) {
+            const adminIdsParam = adminIds.map(id => `'${id}'`).join(',');
+            updateQuery = `
+              UPDATE public.profiles 
+              SET user_type = 'renter', id_verified = false, license_verified = false 
+              WHERE id NOT IN (${adminIdsParam})
+            `;
+          } else {
+            // If no admin IDs to preserve, reset all users to 'renter'
+            updateQuery = `
+              UPDATE public.profiles 
+              SET user_type = 'renter', id_verified = false, license_verified = false
+            `;
+          }
+          
+          const { error: profilesError } = await supabaseClient.rpc('execute_sql', { 
+            sql_query: updateQuery
+          });
+          
+          if (profilesError) {
+            console.error("Error with RPC, falling back to direct update for profiles:", profilesError);
+            
+            // Fallback approach
+            if (adminIds.length > 0) {
+              // Use API to update profiles not in admin list
+              const { error } = await supabaseClient
+                .from('profiles')
+                .update({
+                  user_type: 'renter',
+                  id_verified: false,
+                  license_verified: false
+                })
+                .not('id', 'in', adminIds);
+                
+              if (error) {
+                console.error("Fallback update also failed for profiles:", error);
+              } else {
+                console.log("Successfully reset profiles using fallback method");
+              }
+            } else {
+              // Update all profiles
+              const { error } = await supabaseClient
+                .from('profiles')
+                .update({
+                  user_type: 'renter',
+                  id_verified: false,
+                  license_verified: false
+                });
+                
+              if (error) {
+                console.error("Fallback update also failed for profiles:", error);
+              } else {
+                console.log("Successfully reset all profiles using fallback method");
+              }
+            }
+          } else {
+            console.log("Successfully reset profiles");
+          }
+        } catch (error) {
+          console.error("Exception during profiles reset:", error);
+        }
       }
       
     } catch (sqlError) {
@@ -300,7 +375,8 @@ serve(async (req) => {
       JSON.stringify({ 
         success: true, 
         message: "Database cleaned successfully",
-        preservedAdmin: preserveSession && adminId ? adminId : null
+        preservedAdmin: preserveSession && adminId ? adminId : null,
+        completeReset: completeReset
       }),
       { 
         headers: { 
