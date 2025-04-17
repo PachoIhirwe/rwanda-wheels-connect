@@ -37,7 +37,7 @@ const DatabaseCleanupButton = () => {
       // Directly call the edge function for a complete cleanup
       const { data, error } = await supabase.functions.invoke('clean-database', {
         method: 'POST',
-        body: {}
+        body: { preserveSession: true, adminId: session.user.id }
       });
       
       if (error) {
@@ -55,7 +55,7 @@ const DatabaseCleanupButton = () => {
       // Close the dialog
       setIsOpen(false);
       
-      // Reload the page to reflect changes
+      // Reload the page to reflect changes, but without forcing a logout
       setTimeout(() => {
         window.location.reload();
       }, 1500);
