@@ -13,7 +13,7 @@ import {
 import CarListingsTable from "./car-listings/CarListingsTable";
 import SearchExportHeader from "./car-listings/SearchExportHeader";
 import RejectionDialog from "./car-listings/RejectionDialog";
-import { CarListing } from "@/types/admin";
+import { CarListing, Profile } from "@/types/admin";
 
 const CarListingsTab = () => {
   const [listings, setListings] = useState<CarListing[]>([]);
@@ -71,16 +71,29 @@ const CarListingsTab = () => {
         
         if (ownerError) console.error("Error fetching owner details:", ownerError);
         
+        // Create a proper Profile object or null
+        const ownerProfile: Profile | null = ownerData ? {
+          first_name: ownerData.first_name || '',
+          last_name: ownerData.last_name || '',
+          email: '' // email might not be available in profiles table
+        } : null;
+        
         formattedListings.push({
           id: car.id,
-          car: `${car.make} ${car.model}`,
           make: car.make,
           model: car.model,
-          owner: ownerData ? `${ownerData.first_name} ${ownerData.last_name}` : 'Unknown',
+          car: `${car.make} ${car.model}`,
+          owner: ownerProfile,
+          owner_id: car.owner_id,
           location: car.location,
+          price_per_day: 0, // Default value
+          year: 0, // Default value
+          created_at: car.created_at,
+          image_url: null,
           status: car.available === null ? "pending" : car.available ? "approved" : "rejected",
           date: new Date(car.created_at).toISOString().split('T')[0],
-          rejection_note: car.rejection_note
+          rejection_note: car.rejection_note,
+          available: car.available
         });
       }
       
@@ -177,11 +190,17 @@ const CarListingsTab = () => {
   };
   
   // Filter listings based on search term
-  const filteredListings = listings.filter(listing => 
-    listing.car.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    listing.owner.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    listing.location.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredListings = listings.filter(listing => {
+    const carName = `${listing.make} ${listing.model}`.toLowerCase();
+    const ownerName = listing.owner 
+      ? `${listing.owner.first_name} ${listing.owner.last_name}`.toLowerCase() 
+      : '';
+    const location = listing.location.toLowerCase();
+    
+    return carName.includes(searchTerm.toLowerCase()) ||
+      ownerName.includes(searchTerm.toLowerCase()) ||
+      location.includes(searchTerm.toLowerCase());
+  });
   
   const handleExport = () => {
     // Generate CSV content
@@ -189,9 +208,14 @@ const CarListingsTab = () => {
     const csvContent = 
       headers.join(",") + 
       "\n" + 
-      filteredListings.map(listing => 
-        `"${listing.car}","${listing.owner}","${listing.location}","${listing.status}","${listing.date}","${listing.rejection_note || ""}"`
-      ).join("\n");
+      filteredListings.map(listing => {
+        const carName = `${listing.make} ${listing.model}`;
+        const ownerName = listing.owner 
+          ? `${listing.owner.first_name} ${listing.owner.last_name}`
+          : 'Unknown';
+          
+        return `"${carName}","${ownerName}","${listing.location}","${listing.status || ''}","${listing.date || ''}","${listing.rejection_note || ''}"`;
+      }).join("\n");
       
     // Create download link
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });

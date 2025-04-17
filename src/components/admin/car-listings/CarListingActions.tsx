@@ -2,12 +2,10 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, CheckCircle, Loader2, XCircle } from "lucide-react";
+import { CarListing } from "@/types/admin";
 
 interface CarListingActionsProps {
-  listing: {
-    id: string;
-    status: string;
-  };
+  listing: CarListing;
   processingIds: string[];
   handleApproveReject: (id: string, approve: boolean) => void;
 }

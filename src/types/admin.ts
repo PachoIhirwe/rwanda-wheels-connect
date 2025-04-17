@@ -17,6 +17,12 @@ export interface CarListing {
   location: string;
   available: boolean | null;
   owner: Profile | null;
+  
+  // Adding the properties used in CarListingsTab but missing in the type definition
+  car?: string;
+  status?: string;
+  date?: string;
+  rejection_note?: string | null;
 }
 
 export interface BookingRequest {

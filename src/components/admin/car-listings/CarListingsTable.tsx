@@ -15,7 +15,7 @@ import { CarListing } from "../../../types/admin";
 
 interface CarListingsTableProps {
   listings: CarListing[];
-  filteredListings: any[];
+  filteredListings: CarListing[];
   isLoading: boolean;
   processingIds: string[];
   handleApproveReject: (id: string, approve: boolean) => void;
@@ -29,7 +29,7 @@ const CarListingsTable = ({
   handleApproveReject,
 }: CarListingsTableProps) => {
   
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string | undefined) => {
     switch (status) {
       case "pending":
         return <Badge variant="outline" className="bg-yellow-50 text-amber-700 hover:bg-yellow-50">Pending</Badge>;
@@ -38,7 +38,7 @@ const CarListingsTable = ({
       case "rejected":
         return <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50">Rejected</Badge>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline">{status || "Unknown"}</Badge>;
     }
   };
 
@@ -73,11 +73,15 @@ const CarListingsTable = ({
         ) : (
           filteredListings.map((listing) => (
             <TableRow key={listing.id}>
-              <TableCell>{listing.car}</TableCell>
-              <TableCell>{listing.owner}</TableCell>
+              <TableCell>{`${listing.make} ${listing.model}`}</TableCell>
+              <TableCell>
+                {listing.owner 
+                  ? `${listing.owner.first_name} ${listing.owner.last_name}`
+                  : 'Unknown'}
+              </TableCell>
               <TableCell>{listing.location}</TableCell>
               <TableCell>{getStatusBadge(listing.status)}</TableCell>
-              <TableCell>{listing.date}</TableCell>
+              <TableCell>{listing.date || new Date(listing.created_at).toLocaleDateString()}</TableCell>
               <TableCell>
                 {listing.rejection_note ? (
                   <span className="text-sm text-muted-foreground">{listing.rejection_note}</span>
