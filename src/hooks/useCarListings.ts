@@ -42,12 +42,6 @@ export const useCarListings = () => {
       return;
     }
     
-    // Don't refresh while processing approvals/rejections
-    if (processingIds.length > 0) {
-      console.log("Skipping refresh as we're already processing operations");
-      return;
-    }
-    
     setIsRefreshing(true);
     startLoading();
     
@@ -72,7 +66,7 @@ export const useCarListings = () => {
       stopLoading();
       setIsRefreshing(false);
     }
-  }, [processingIds, startLoading, stopLoading, toast, isRefreshing]);
+  }, [toast, startLoading, stopLoading, isRefreshing]);
   
   // Initial data load - ONLY ONCE on mount
   useEffect(() => {
@@ -112,8 +106,7 @@ export const useCarListings = () => {
       setListings(prev => updateCarListingStatus(prev, id, approve, note));
       
       // Make the API call to update the car status
-      const result = await approveRejectCar(id, approve, note);
-      console.log(`${approve ? 'Approval' : 'Rejection'} API response:`, result);
+      await approveRejectCar(id, approve, note);
       
       // Show success toast
       toast({
@@ -123,28 +116,28 @@ export const useCarListings = () => {
       });
       
       // Close the rejection dialog if it's open
-      setRejectionDialogOpen(false);
+      if (!approve) {
+        setRejectionDialogOpen(false);
+      }
       
-      // Wait a moment before refreshing to avoid immediate UI flicker
-      // This gives time for the database to update before we fetch fresh data
-      setTimeout(() => {
-        refreshListings(false);
-      }, 500); // Reduced from 1500ms to 500ms for less delay but still avoid potential UI flicker
+      // Remove processing state
+      removeProcessingId(id);
       
     } catch (error) {
       console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
       
       // Revert the local state change since the API call failed
-      refreshListings(false);
-      
       toast({
         title: "Error",
         description: `Failed to ${approve ? 'approve' : 'reject'} the car listing.`,
         variant: "destructive"
       });
-    } finally {
-      // Remove the processing state immediately to ensure UI stays responsive
+      
+      // Remove the processing state
       removeProcessingId(id);
+      
+      // Refresh to get the current state
+      refreshListings(false);
     }
   };
 

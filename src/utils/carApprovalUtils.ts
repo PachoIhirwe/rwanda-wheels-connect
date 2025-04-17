@@ -6,7 +6,7 @@ export const approveRejectCar = async (
   id: string, 
   approve: boolean, 
   note: string = ""
-) => {
+): Promise<any> => {
   console.log(`Processing ${approve ? 'approval' : 'rejection'} for car: ${id}`);
   
   try {
@@ -29,7 +29,7 @@ export const approveRejectCar = async (
     // Debug the update operation
     console.log(`Updating car ${id} with data:`, JSON.stringify(updateData));
     
-    // Perform the update with full debugging
+    // Perform the update
     const { data, error } = await supabase
       .from('cars')
       .update(updateData)
