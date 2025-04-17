@@ -80,11 +80,14 @@ export const useCarListings = () => {
   
   // Process approval or rejection
   const processApprovalOrRejection = async (id: string, approve: boolean, note: string = "") => {
+    console.log(`Starting ${approve ? 'approval' : 'rejection'} process for car ID: ${id}`);
     addProcessingId(id);
     
     try {
-      await approveRejectCar(id, approve, note);
+      const result = await approveRejectCar(id, approve, note);
+      console.log(`${approve ? 'Approval' : 'Rejection'} API response:`, result);
       
+      // Update local state with the new status
       setListings(prev => updateCarListingStatus(prev, id, approve, note));
       
       toast({
@@ -95,6 +98,7 @@ export const useCarListings = () => {
       
       setRejectionDialogOpen(false);
       
+      // Refresh the data after a short delay
       setTimeout(() => {
         refreshListings(false);
       }, 500);

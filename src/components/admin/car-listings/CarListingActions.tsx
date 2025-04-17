@@ -15,6 +15,8 @@ const CarListingActions = ({
   processingIds, 
   handleApproveReject 
 }: CarListingActionsProps) => {
+  const isProcessing = processingIds.includes(listing.id);
+  
   return (
     <div className="flex space-x-2">
       <Button 
@@ -34,10 +36,10 @@ const CarListingActions = ({
             size="sm" 
             className="h-8 w-8 p-0 text-green-700"
             onClick={() => handleApproveReject(listing.id, true)}
-            disabled={processingIds.includes(listing.id)}
+            disabled={isProcessing}
             title="Approve listing"
           >
-            {processingIds.includes(listing.id) ? (
+            {isProcessing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <CheckCircle className="h-4 w-4" />
@@ -48,10 +50,10 @@ const CarListingActions = ({
             size="sm" 
             className="h-8 w-8 p-0 text-red-700"
             onClick={() => handleApproveReject(listing.id, false)}
-            disabled={processingIds.includes(listing.id)}
+            disabled={isProcessing}
             title="Reject listing"
           >
-            {processingIds.includes(listing.id) ? (
+            {isProcessing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <XCircle className="h-4 w-4" />
