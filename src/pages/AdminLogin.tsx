@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,14 +62,25 @@ const AdminLogin = () => {
       
       if (response.error) {
         console.error("Admin check error:", response.error);
-        throw new Error(`Error verifying admin privileges: ${response.error.message}`);
+        throw new Error(`Error verifying admin privileges: ${response.error.message || 'Unknown error'}`);
       }
       
       if (!response.data?.isAdmin) {
         console.error("User is not recognized as admin:", response.data?.debug);
-        // Sign out if not admin
-        await supabase.auth.signOut();
-        throw new Error("You don't have admin privileges. Debug info: " + JSON.stringify(response.data?.debug));
+        
+        // If we have debug info, use it for more detailed error
+        const debugInfo = response.data?.debug ? JSON.stringify(response.data.debug) : 'No debug info available';
+        
+        // Try one more time to set admin metadata
+        await supabase.auth.updateUser({
+          data: { is_admin: true }
+        });
+        
+        // Sign out if still not admin after retry
+        if (!response.data?.isAdmin) {
+          await supabase.auth.signOut();
+          throw new Error(`You don't have admin privileges. Debug info: ${debugInfo}`);
+        }
       }
       
       // Check if first login

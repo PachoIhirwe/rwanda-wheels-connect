@@ -19,7 +19,15 @@ serve(async (req) => {
     
     if (!authHeader) {
       console.error("No authorization header provided");
-      throw new Error('Not authenticated');
+      // Always return 200 status but with isAdmin: false for auth errors
+      return new Response(JSON.stringify({ 
+        error: 'Not authenticated', 
+        isAdmin: false,
+        debug: { reason: 'No authorization header' }
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
     
     // Create a Supabase client with the Auth context
@@ -41,16 +49,26 @@ serve(async (req) => {
 
     if (userError) {
       console.error("Error getting user:", userError.message);
-      return new Response(JSON.stringify({ error: userError.message, isAdmin: false }), {
-        status: 401,
+      // Return 200 with error details
+      return new Response(JSON.stringify({ 
+        error: userError.message, 
+        isAdmin: false,
+        debug: { reason: 'Auth error', message: userError.message }
+      }), {
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
     
     if (!user) {
       console.log("No authenticated user found");
-      return new Response(JSON.stringify({ error: 'Not authenticated', isAdmin: false }), {
-        status: 401,
+      // Return 200 with error details
+      return new Response(JSON.stringify({ 
+        error: 'Not authenticated', 
+        isAdmin: false,
+        debug: { reason: 'No user found' }
+      }), {
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
@@ -98,7 +116,7 @@ serve(async (req) => {
       }
     }
     
-    // Return the result with 200 status
+    // Always return 200 status with isAdmin flag
     return new Response(JSON.stringify({ 
       isAdmin,
       debug: {
@@ -114,8 +132,13 @@ serve(async (req) => {
     })
   } catch (error) {
     console.error("Error in is-admin function:", error.message);
-    return new Response(JSON.stringify({ error: error.message, isAdmin: false }), {
-      status: 401,
+    // Return 200 with error details
+    return new Response(JSON.stringify({ 
+      error: error.message, 
+      isAdmin: false,
+      debug: { reason: 'Exception', message: error.message }
+    }), {
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }

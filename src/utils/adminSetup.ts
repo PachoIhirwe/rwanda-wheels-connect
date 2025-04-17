@@ -67,11 +67,20 @@ export const verifyAdminPrivileges = async () => {
       body: {},
     });
     
-    if (error) throw error;
+    if (error) {
+      console.error("Error verifying admin privileges:", error);
+      return false;
+    }
     
-    return data?.isAdmin || false;
+    // Check the response data - it should always return a 200 now
+    if (data?.isAdmin !== true) {
+      console.log("Admin check failed with data:", data);
+      return false;
+    }
+    
+    return true;
   } catch (error) {
-    console.error("Error verifying admin privileges:", error);
+    console.error("Exception verifying admin privileges:", error);
     return false;
   }
 };

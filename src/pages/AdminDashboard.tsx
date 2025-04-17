@@ -33,32 +33,38 @@ const AdminDashboard = () => {
     const checkAdminRole = async () => {
       if (user && session) {
         try {
+          console.log("Checking admin privileges with session:", session.access_token);
+          
           // Call the is-admin edge function to check if the user is an admin
-          const { data, error } = await supabase.functions.invoke('is-admin', {
+          const response = await supabase.functions.invoke('is-admin', {
             method: 'POST',
-            body: {},
-            headers: {
-              'Authorization': `Bearer ${session.access_token}`
-            }
+            body: {}
           });
           
-          if (error) {
-            console.error("Error checking admin role:", error);
-            setIsAdmin(false);
+          console.log("Admin check response:", response);
+          
+          if (response.error) {
+            console.error("Error checking admin role:", response.error);
             toast({
               title: "Access Denied",
-              description: "Error checking admin privileges",
+              description: `Error checking admin privileges: ${response.error.message || 'Unknown error'}`,
               variant: "destructive"
             });
+            setIsAdmin(false);
           } else {
-            setIsAdmin(!!data?.isAdmin);
+            // Check the isAdmin flag in the response
+            const isAdminUser = !!response.data?.isAdmin;
+            setIsAdmin(isAdminUser);
             
-            if (!data?.isAdmin) {
+            if (!isAdminUser) {
+              console.error("User is not recognized as admin:", response.data?.debug);
               toast({
                 title: "Access Denied",
                 description: "You do not have admin privileges",
                 variant: "destructive"
               });
+            } else {
+              console.log("Admin privileges confirmed for user:", user.email);
             }
           }
         } catch (error) {
