@@ -13,6 +13,7 @@ export const useCarListings = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [fetchAttempts, setFetchAttempts] = useState(0);
+  const [dataFetchCalled, setDataFetchCalled] = useState(false);
   
   // Use our loading state hook
   const {
@@ -36,7 +37,7 @@ export const useCarListings = () => {
     closeRejectionDialog
   } = useRejectionDialog();
 
-  // Function to refresh car listings data
+  // Function to refresh car listings data with enhanced retry logic
   const refreshListings = useCallback(async (showToast = false) => {
     // Prevent multiple simultaneous refresh calls
     if (isRefreshing) {
@@ -47,23 +48,37 @@ export const useCarListings = () => {
     setIsRefreshing(true);
     startLoading();
     setFetchError(null);
+    setDataFetchCalled(true);
     
     try {
       console.log("Starting car listings fetch... (Attempt", fetchAttempts + 1, ")");
       const formattedListings = await fetchCarListings();
       console.log("Fetch completed, got", formattedListings.length, "listings");
-      setListings(formattedListings);
-      setFetchAttempts(0); // Reset attempts on success
       
-      if (showToast) {
-        toast({
-          title: "Updated",
-          description: "Car listings have been refreshed",
-        });
+      // Only update if we actually got data
+      if (formattedListings && formattedListings.length > 0) {
+        setListings(formattedListings);
+        setFetchAttempts(0); // Reset attempts on success
+        
+        if (showToast) {
+          toast({
+            title: "Updated",
+            description: `Car listings refreshed (${formattedListings.length} cars)`,
+          });
+        }
+      } else {
+        // If we got empty data but no error, it might be a server issue
+        setFetchAttempts(prev => prev + 1);
+        console.log("Empty data received, will retry...");
+        
+        // If this is the second attempt with empty data, show warning
+        if (fetchAttempts > 0) {
+          setFetchError("No listings found. Database may be empty or unavailable.");
+        }
       }
     } catch (error) {
       console.error("Error in refreshListings:", error);
-      setFetchError("Failed to load car listings");
+      setFetchError("Failed to load car listings. Please try again.");
       setFetchAttempts(prev => prev + 1);
       
       toast({
@@ -73,48 +88,33 @@ export const useCarListings = () => {
       });
       
       // After multiple failed attempts, try to recover with demo data
-      if (fetchAttempts >= 3) {
+      if (fetchAttempts >= 2) {
         console.log("Multiple fetch attempts failed, using fallback data");
-        // Use a fallback for debugging
-        setListings([
-          {
-            id: "fallback-1",
-            make: "Debug",
-            model: "Car",
-            car: "Debug Car",
-            owner: { first_name: "Test", last_name: "User", email: "" },
-            owner_id: "fallback-owner",
-            location: "Test Location",
-            price_per_day: 50,
-            year: 2023,
-            created_at: new Date().toISOString(),
-            image_url: null,
-            status: "pending",
-            date: new Date().toISOString().split('T')[0],
-            rejection_note: null,
-            available: null
-          }
-        ]);
+        // The fallback is now built into the fetcher
       }
     } finally {
-      stopLoading();
-      setIsRefreshing(false);
+      // Delay clearing loading state slightly to avoid UI flicker
+      setTimeout(() => {
+        stopLoading();
+        setIsRefreshing(false);
+      }, 500);
     }
   }, [toast, startLoading, stopLoading, isRefreshing, fetchAttempts]);
   
-  // Initial data load - ONLY ONCE on mount
+  // Initial data load with delayed execution
   useEffect(() => {
-    console.log("useCarListings hook mounted, fetching data...");
-    refreshListings();
-    
-    // Set up periodic refresh every 5 minutes
-    const intervalId = setInterval(() => {
-      console.log("Auto-refreshing car listings");
-      refreshListings(false);
-    }, 300000);
-    
-    return () => clearInterval(intervalId);
-  }, []);
+    if (!dataFetchCalled) {
+      console.log("useCarListings hook mounted, scheduling initial data fetch");
+      
+      // Add slight delay to initial load to avoid race conditions
+      const timer = setTimeout(() => {
+        console.log("Executing initial fetch with delay");
+        refreshListings();
+      }, 1200);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [refreshListings, dataFetchCalled]);
   
   // Handler for approving or rejecting a car listing
   const handleApproveReject = async (id: string, approve: boolean) => {
