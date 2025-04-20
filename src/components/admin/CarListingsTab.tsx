@@ -9,7 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw, Database } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import CarListingsTable from "./car-listings/CarListingsTable";
 import SearchExportHeader from "./car-listings/SearchExportHeader";
@@ -49,6 +49,9 @@ const CarListingsTab = () => {
   // Filter listings using our utility function
   const filteredListings = filterCarListings(listings, searchTerm);
   
+  // Track the data fetching attempts
+  const [fetchAttempt, setFetchAttempt] = useState(0);
+  
   const handleExport = () => {
     // Generate CSV content
     const headers = ["Car", "Owner", "Location", "Status", "Date", "Rejection Note"];
@@ -76,12 +79,16 @@ const CarListingsTab = () => {
   };
   
   const handleManualRefresh = () => {
+    setFetchAttempt(prev => prev + 1);
     refreshListings(true);
     toast({
       title: "Refreshing",
       description: "Fetching latest car listings data"
     });
   };
+  
+  // Debug panel to show what's happening with data fetching
+  const showDebugPanel = fetchError || isLoading || listings.length === 0;
   
   return (
     <Card>
@@ -111,6 +118,25 @@ const CarListingsTab = () => {
           <Alert variant="destructive" className="mb-4">
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>{fetchError}</AlertDescription>
+          </Alert>
+        )}
+        
+        {showDebugPanel && (
+          <Alert variant="default" className="mb-4 bg-muted/50">
+            <Database className="h-4 w-4" />
+            <AlertDescription>
+              <p><strong>Data Fetch Status:</strong> {isLoading ? 'Loading...' : fetchError ? 'Error' : listings.length === 0 ? 'No Data' : 'Success'}</p>
+              <p><strong>Attempt:</strong> {fetchAttempt}</p>
+              <p><strong>Items Found:</strong> {listings.length}</p>
+              {listings.length > 0 && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-sm font-medium">Show sample data</summary>
+                  <pre className="text-xs mt-2 p-2 bg-muted rounded-md overflow-auto max-h-40">
+                    {JSON.stringify(listings[0], null, 2)}
+                  </pre>
+                </details>
+              )}
+            </AlertDescription>
           </Alert>
         )}
         

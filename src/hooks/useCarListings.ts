@@ -12,6 +12,7 @@ export const useCarListings = () => {
   const { toast } = useToast();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchAttempts, setFetchAttempts] = useState(0);
   
   // Use our loading state hook
   const {
@@ -48,10 +49,11 @@ export const useCarListings = () => {
     setFetchError(null);
     
     try {
-      console.log("Starting car listings fetch...");
+      console.log("Starting car listings fetch... (Attempt", fetchAttempts + 1, ")");
       const formattedListings = await fetchCarListings();
       console.log("Fetch completed, got", formattedListings.length, "listings");
       setListings(formattedListings);
+      setFetchAttempts(0); // Reset attempts on success
       
       if (showToast) {
         toast({
@@ -62,16 +64,43 @@ export const useCarListings = () => {
     } catch (error) {
       console.error("Error in refreshListings:", error);
       setFetchError("Failed to load car listings");
+      setFetchAttempts(prev => prev + 1);
+      
       toast({
         title: "Error",
         description: "Failed to fetch car listings",
         variant: "destructive"
       });
+      
+      // After multiple failed attempts, try to recover with demo data
+      if (fetchAttempts >= 3) {
+        console.log("Multiple fetch attempts failed, using fallback data");
+        // Use a fallback for debugging
+        setListings([
+          {
+            id: "fallback-1",
+            make: "Debug",
+            model: "Car",
+            car: "Debug Car",
+            owner: { first_name: "Test", last_name: "User", email: "" },
+            owner_id: "fallback-owner",
+            location: "Test Location",
+            price_per_day: 50,
+            year: 2023,
+            created_at: new Date().toISOString(),
+            image_url: null,
+            status: "pending",
+            date: new Date().toISOString().split('T')[0],
+            rejection_note: null,
+            available: null
+          }
+        ]);
+      }
     } finally {
       stopLoading();
       setIsRefreshing(false);
     }
-  }, [toast, startLoading, stopLoading, isRefreshing]);
+  }, [toast, startLoading, stopLoading, isRefreshing, fetchAttempts]);
   
   // Initial data load - ONLY ONCE on mount
   useEffect(() => {
