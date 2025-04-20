@@ -7,7 +7,7 @@ import { Check, X, AlertCircle, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { CarListing } from "@/types/admin";
-import { supabase } from "@/integrations/supabase/client";
+import { approveRejectCar } from "@/utils/carApprovalUtils";
 
 interface AdminCarCardProps {
   car: CarListing;
@@ -32,18 +32,7 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
     
     setIsApproving(true);
     try {
-      // Direct database update without using the utility function
-      const { error } = await supabase
-        .from('cars')
-        .update({
-          available: true,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', car.id);
-      
-      if (error) {
-        throw error;
-      }
+      await approveRejectCar(car.id, true);
       
       toast({
         title: "Car Approved",
@@ -63,7 +52,6 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
     }
   };
 
-  
   return (
     <Card>
       <CardHeader className="pb-3">

@@ -10,9 +10,10 @@ export const approveRejectCar = async (
   console.log(`Processing ${approve ? 'approval' : 'rejection'} for car: ${id}`);
   
   try {
-    // Create a simple update object without complex logic
+    // Create update data with both available and status fields
     const updateData = {
       available: approve,
+      status: approve ? 'approved' : 'rejected',
       rejection_note: approve ? null : note,
       updated_at: new Date().toISOString()
     };
@@ -33,7 +34,7 @@ export const approveRejectCar = async (
     
     console.log('Car status updated successfully:', data);
     
-    // Log the action in a separate try/catch so it doesn't affect the main operation
+    // Log the action in the approval_logs table
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const adminId = sessionData?.session?.user?.id;
@@ -56,7 +57,7 @@ export const approveRejectCar = async (
     return data;
   } catch (error: any) {
     console.error(`Exception during car ${approve ? 'approval' : 'rejection'}:`, error);
-    throw error;
+    throw new Error(`Failed to ${approve ? 'approve' : 'reject'} car: ${error.message || 'Unknown error'}`);
   }
 };
 

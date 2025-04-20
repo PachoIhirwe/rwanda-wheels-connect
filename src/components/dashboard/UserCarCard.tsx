@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ interface UserCar {
   location: string;
   price_per_day: number;
   available: boolean | null;
+  status?: string;
   image_url: string;
   year: number;
   created_at: string;
@@ -26,22 +28,27 @@ interface UserCarCardProps {
 
 const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
   const { toast } = useToast();
-  const [localCarStatus, setLocalCarStatus] = useState<boolean | null>(car.available);
+  const [localCarStatus, setLocalCarStatus] = useState<string | undefined>(car.status || (car.available === true ? 'approved' : (car.available === false ? 'rejected' : 'pending')));
   
   const syncCarStatus = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('cars')
-        .select('available, rejection_note, updated_at')
+        .select('available, status, rejection_note, updated_at')
         .eq('id', car.id)
         .single();
       
       if (!error && data) {
-        if (data.available !== localCarStatus) {
-          console.log(`Car ${car.id} status changed from ${localCarStatus} to ${data.available}`);
-          setLocalCarStatus(data.available);
+        // Use status field first, fall back to available if status isn't set
+        const newStatus = data.status || 
+          (data.available === true ? 'approved' : 
+           (data.available === false ? 'rejected' : 'pending'));
+        
+        if (newStatus !== localCarStatus) {
+          console.log(`Car ${car.id} status changed from ${localCarStatus} to ${newStatus}`);
+          setLocalCarStatus(newStatus);
           
-          if (data.available === true && car.available !== true) {
+          if (newStatus === 'approved' && localCarStatus !== 'approved') {
             toast({
               title: "Car Approved",
               description: "Your car listing has been approved and is now available for rent",
@@ -56,31 +63,40 @@ const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
     } catch (error) {
       console.error("Error fetching latest car status:", error);
     }
-  }, [car.id, localCarStatus, toast, onRefresh, car.available]);
+  }, [car.id, localCarStatus, toast, onRefresh]);
   
   useEffect(() => {
     syncCarStatus();
     
+    // Check for updates more frequently
     const intervalId = setInterval(() => {
       syncCarStatus();
-    }, 10000);
+    }, 5000); // Check every 5 seconds for better responsiveness
     
     return () => clearInterval(intervalId);
   }, [syncCarStatus]);
   
   useEffect(() => {
-    if (car.available !== localCarStatus) {
-      setLocalCarStatus(car.available);
+    // Update local state if the parent passes new data
+    const newStatus = car.status || 
+          (car.available === true ? 'approved' : 
+           (car.available === false ? 'rejected' : 'pending'));
+           
+    if (newStatus !== localCarStatus) {
+      setLocalCarStatus(newStatus);
     }
-  }, [car.available, localCarStatus]);
+  }, [car.status, car.available, localCarStatus]);
   
-  const getStatusBadge = (available: boolean | null) => {
-    if (available === null) {
-      return <Badge variant="outline" className="bg-yellow-50 text-amber-700 hover:bg-yellow-50 absolute top-2 right-2">Pending Approval</Badge>;
+  const getStatusBadge = (status: string | undefined) => {
+    switch (status) {
+      case "approved":
+        return <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50 absolute top-2 right-2">Active</Badge>;
+      case "rejected":
+        return <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50 absolute top-2 right-2">Rejected</Badge>;
+      case "pending":
+      default:
+        return <Badge variant="outline" className="bg-yellow-50 text-amber-700 hover:bg-yellow-50 absolute top-2 right-2">Pending Approval</Badge>;
     }
-    return available === true ? 
-      <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50 absolute top-2 right-2">Active</Badge> : 
-      <Badge variant="outline" className="bg-red-50 text-red-700 hover:bg-red-50 absolute top-2 right-2">Rejected</Badge>;
   };
 
   const handleViewBookings = () => {
@@ -126,7 +142,7 @@ const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
             <p>{new Date(car.updated_at).toLocaleDateString()}</p>
           </div>
         </div>
-        {localCarStatus === false && car.rejection_note && (
+        {localCarStatus === 'rejected' && car.rejection_note && (
           <div className="mt-2 p-3 bg-red-50 rounded-md border border-red-100">
             <p className="text-sm font-medium text-red-700 mb-1">Rejection Reason:</p>
             <p className="text-sm text-red-600">{car.rejection_note}</p>

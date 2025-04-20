@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import RejectionDialog from "./RejectionDialog";
 import AdminCarCard from "./AdminCarCard";
 import { CarListing } from "@/types/admin";
-import { supabase } from "@/integrations/supabase/client";
+import { approveRejectCar } from "@/utils/carApprovalUtils";
 
 interface CarApprovalsTabProps {
   pendingCars: CarListing[];
@@ -42,19 +42,8 @@ const CarApprovalsTab = ({
     
     setIsProcessing(true);
     try {
-      // Direct update to database without the utility
-      const { error } = await supabase
-        .from('cars')
-        .update({
-          available: false,
-          rejection_note: rejectionNote,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', selectedCarId);
-      
-      if (error) {
-        throw error;
-      }
+      // Use the utility function instead of direct database calls
+      await approveRejectCar(selectedCarId, false, rejectionNote);
       
       toast({
         title: "Car Rejected",
