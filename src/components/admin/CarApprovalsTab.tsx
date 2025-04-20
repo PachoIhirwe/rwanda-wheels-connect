@@ -7,6 +7,7 @@ import RejectionDialog from "./RejectionDialog";
 import AdminCarCard from "./AdminCarCard";
 import { CarListing } from "@/types/admin";
 import { approveRejectCar } from "@/utils/carApprovalUtils";
+import { supabase } from "@/integrations/supabase/client";
 
 interface CarApprovalsTabProps {
   pendingCars: CarListing[];
@@ -24,10 +25,27 @@ const CarApprovalsTab = ({
   const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [initialLoadDone, setInitialLoadDone] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  // Check authentication status on component mount
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        setAuthChecked(true);
+        console.log("Auth status:", data.session ? "Authenticated" : "Not authenticated");
+      } catch (err) {
+        console.error("Error checking auth status:", err);
+        setAuthChecked(true); // Set to true anyway to not block the UI
+      }
+    };
+    
+    checkAuth();
+  }, []);
 
   // Add a delay before initial data load
   useEffect(() => {
-    if (!initialLoadDone) {
+    if (!initialLoadDone && authChecked) {
       console.log("CarApprovalsTab mounted, scheduling initial load");
       const timer = setTimeout(() => {
         console.log("Executing delayed initial refresh in approvals tab");
@@ -37,7 +55,7 @@ const CarApprovalsTab = ({
       
       return () => clearTimeout(timer);
     }
-  }, [onRefresh, initialLoadDone]);
+  }, [onRefresh, initialLoadDone, authChecked]);
 
   const handleRejectCar = async (rejectionNote: string) => {
     if (!selectedCarId) return;
@@ -54,12 +72,16 @@ const CarApprovalsTab = ({
       
       setSelectedCarId(null);
       setRejectDialogOpen(false);
-      onRefresh();
+      
+      // Give the database a moment to update before refreshing
+      setTimeout(() => {
+        onRefresh();
+      }, 800);
     } catch (error) {
       console.error('Error rejecting car:', error);
       toast({
         title: "Error",
-        description: "Failed to reject car listing",
+        description: "Failed to reject car listing. Please check your connection and try again.",
         variant: "destructive"
       });
     } finally {
@@ -74,7 +96,7 @@ const CarApprovalsTab = ({
 
   // Show loading state for a minimum amount of time even if data loads quickly
   // to prevent flickering UI components
-  if (isLoading || !initialLoadDone) {
+  if (isLoading || !initialLoadDone || !authChecked) {
     return (
       <div className="flex justify-center p-8">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

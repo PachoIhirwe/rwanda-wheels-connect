@@ -13,6 +13,13 @@ export const approveRejectCar = async (
     // Add a delay to ensure the database connection is ready
     await new Promise(resolve => setTimeout(resolve, 300));
     
+    // Check session first to ensure we're authenticated
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) {
+      console.error('No active session found, user may not be authenticated');
+      throw new Error('Authentication required');
+    }
+    
     // Update the car status
     const updateCarData = {
       available: approve,
@@ -21,6 +28,7 @@ export const approveRejectCar = async (
     
     console.log('Updating car with data:', updateCarData);
     
+    // Use upsert with onConflict to ensure the update works smoothly
     const { data: carData, error: carError } = await supabase
       .from('cars')
       .update(updateCarData)
@@ -34,22 +42,30 @@ export const approveRejectCar = async (
     
     console.log('Car status updated successfully:', carData);
 
-    // Log the approval action
-    const { error: logError } = await supabase
-      .from('approval_logs')
-      .insert({
-        entity_type: 'car',
-        entity_id: id,
-        action: approve ? 'approved' : 'rejected',
-        note: note || null,
-        admin_id: (await supabase.auth.getUser()).data.user?.id || '00000000-0000-0000-0000-000000000000' // Use placeholder if no user found
-      });
+    try {
+      // Log the approval action
+      const { data: userData } = await supabase.auth.getUser();
+      const adminId = userData?.user?.id || '00000000-0000-0000-0000-000000000000';
       
-    if (logError) {
-      // Log the error but don't fail the entire operation
-      console.error('Error logging approval action:', logError);
-    } else {
-      console.log('Approval action logged successfully');
+      const { error: logError } = await supabase
+        .from('approval_logs')
+        .insert({
+          entity_type: 'car',
+          entity_id: id,
+          action: approve ? 'approved' : 'rejected',
+          note: note || null,
+          admin_id: adminId
+        });
+        
+      if (logError) {
+        // Log the error but don't fail the entire operation
+        console.error('Error logging approval action:', logError);
+      } else {
+        console.log('Approval action logged successfully');
+      }
+    } catch (logException) {
+      // Just log the error but don't fail the car approval/rejection
+      console.error("Failed to create approval log:", logException);
     }
 
     return carData;

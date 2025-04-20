@@ -1,5 +1,5 @@
+
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,12 +46,12 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
       // Force a refresh of the data with a slight delay to allow the database to update
       setTimeout(() => {
         onRefresh();
-      }, 500);
+      }, 800);
     } catch (error) {
       console.error('Error approving car:', error);
       toast({
         title: "Error",
-        description: "Failed to approve car listing. Please try again.",
+        description: "Failed to approve car listing. Please check your connection and try again.",
         variant: "destructive"
       });
     } finally {
