@@ -1,12 +1,12 @@
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Info } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import RejectionDialog from "./RejectionDialog";
 import AdminCarCard from "./AdminCarCard";
 import { CarListing } from "@/types/admin";
+import { approveRejectCar } from "@/utils/carApprovalUtils";
 
 interface CarApprovalsTabProps {
   pendingCars: CarListing[];
@@ -44,15 +44,8 @@ const CarApprovalsTab = ({
     
     setIsProcessing(true);
     try {
-      const { error } = await supabase
-        .from('cars')
-        .update({ 
-          available: false,
-          rejection_note: rejectionNote || "Car listing rejected by admin" 
-        })
-        .eq('id', selectedCarId);
-        
-      if (error) throw error;
+      // Use the utility function for consistent rejection handling
+      await approveRejectCar(selectedCarId, false, rejectionNote);
       
       toast({
         title: "Car Rejected",

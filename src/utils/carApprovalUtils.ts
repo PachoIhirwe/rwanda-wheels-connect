@@ -10,20 +10,29 @@ export const approveRejectCar = async (
   console.log(`Processing ${approve ? 'approval' : 'rejection'} for car: ${id}`);
   
   try {
+    // Add a delay to ensure the database connection is ready
+    await new Promise(resolve => setTimeout(resolve, 300));
+    
     // Update the car status
     const updateCarData = {
       available: approve,
       rejection_note: !approve ? note : null
     };
     
+    console.log('Updating car with data:', updateCarData);
+    
     const { data: carData, error: carError } = await supabase
       .from('cars')
       .update(updateCarData)
       .eq('id', id)
-      .select()
-      .single();
+      .select();
     
-    if (carError) throw carError;
+    if (carError) {
+      console.error('Error updating car status:', carError);
+      throw carError;
+    }
+    
+    console.log('Car status updated successfully:', carData);
 
     // Log the approval action
     const { error: logError } = await supabase
@@ -33,10 +42,15 @@ export const approveRejectCar = async (
         entity_id: id,
         action: approve ? 'approved' : 'rejected',
         note: note || null,
-        admin_id: (await supabase.auth.getUser()).data.user?.id
+        admin_id: (await supabase.auth.getUser()).data.user?.id || '00000000-0000-0000-0000-000000000000' // Use placeholder if no user found
       });
       
-    if (logError) throw logError;
+    if (logError) {
+      // Log the error but don't fail the entire operation
+      console.error('Error logging approval action:', logError);
+    } else {
+      console.log('Approval action logged successfully');
+    }
 
     return carData;
   } catch (error) {

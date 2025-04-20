@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -9,6 +8,7 @@ import { Check, X, AlertCircle, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { CarListing } from "@/types/admin";
+import { approveRejectCar } from "@/utils/carApprovalUtils";
 
 interface AdminCarCardProps {
   car: CarListing;
@@ -33,22 +33,10 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
     try {
       console.log(`Approving car with ID: ${car.id}`);
       
-      // Update to explicitly set available = true
-      const { data, error } = await supabase
-        .from('cars')
-        .update({ 
-          available: true,
-          rejection_note: null // Clear any previous rejection notes
-        })
-        .eq('id', car.id)
-        .select();
-        
-      if (error) {
-        console.error('Error approving car:', error);
-        throw error;
-      }
+      // Use the utility function for consistent approval handling
+      const result = await approveRejectCar(car.id, true);
       
-      console.log('Car approval response:', data);
+      console.log('Car approval response:', result);
       
       toast({
         title: "Car Approved",
