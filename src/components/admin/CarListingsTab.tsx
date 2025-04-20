@@ -20,6 +20,7 @@ import { filterCarListings } from "@/utils/filterCarListings";
 const CarListingsTab = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const { toast } = useToast();
+  const [initialLoadStarted, setInitialLoadStarted] = useState(false);
   
   // Use our custom hook for data fetching and state management
   const {
@@ -36,11 +37,21 @@ const CarListingsTab = () => {
     refreshListings
   } = useCarListings();
   
-  // Add refresh on mount only
+  // Add delayed refresh on mount only
   useEffect(() => {
-    console.log("CarListingsTab mounted, fetching data");
-    refreshListings();
-  }, [refreshListings]);
+    if (!initialLoadStarted) {
+      setInitialLoadStarted(true);
+      console.log("CarListingsTab mounted, scheduling data fetch");
+      
+      // Add a slight delay before the initial fetch to ensure component is fully mounted
+      const timer = setTimeout(() => {
+        console.log("Executing initial fetch with delay");
+        refreshListings();
+      }, 800);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [refreshListings, initialLoadStarted]);
   
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);

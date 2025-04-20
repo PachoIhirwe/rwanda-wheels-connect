@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Info } from "lucide-react";
@@ -23,6 +23,21 @@ const CarApprovalsTab = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+  const [initialLoadDone, setInitialLoadDone] = useState(false);
+
+  // Add a delay before initial data load
+  useEffect(() => {
+    if (!initialLoadDone) {
+      console.log("CarApprovalsTab mounted, scheduling initial load");
+      const timer = setTimeout(() => {
+        console.log("Executing delayed initial refresh in approvals tab");
+        onRefresh();
+        setInitialLoadDone(true);
+      }, 1200);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [onRefresh, initialLoadDone]);
 
   const handleRejectCar = async (rejectionNote: string) => {
     if (!selectedCarId) return;
@@ -64,7 +79,9 @@ const CarApprovalsTab = ({
     setRejectDialogOpen(true);
   };
 
-  if (isLoading) {
+  // Show loading state for a minimum amount of time even if data loads quickly
+  // to prevent flickering UI components
+  if (isLoading || !initialLoadDone) {
     return (
       <div className="flex justify-center p-8">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
