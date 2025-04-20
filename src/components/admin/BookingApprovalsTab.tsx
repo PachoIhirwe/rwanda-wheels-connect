@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -25,55 +24,38 @@ const BookingApprovalsTab = ({
   const { toast } = useToast();
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const handleApproveBooking = async (bookingId: string) => {
+  const handleBookingAction = async (bookingId: string, approve: boolean) => {
     setIsProcessing(true);
     try {
-      const { error } = await supabase
+      const { error: bookingError } = await supabase
         .from('bookings')
-        .update({ status: 'approved' })
+        .update({ status: approve ? 'approved' : 'rejected' })
         .eq('id', bookingId);
         
-      if (error) throw error;
-      
-      toast({
-        title: "Booking Approved",
-        description: "The booking request has been approved",
-      });
-      
-      onRefresh();
-    } catch (error) {
-      console.error('Error approving booking:', error);
-      toast({
-        title: "Error",
-        description: "Failed to approve booking request",
-        variant: "destructive"
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+      if (bookingError) throw bookingError;
 
-  const handleRejectBooking = async (bookingId: string) => {
-    setIsProcessing(true);
-    try {
-      const { error } = await supabase
-        .from('bookings')
-        .update({ status: 'rejected' })
-        .eq('id', bookingId);
+      const { error: logError } = await supabase
+        .from('approval_logs')
+        .insert({
+          entity_type: 'booking',
+          entity_id: bookingId,
+          action: approve ? 'approved' : 'rejected',
+          admin_id: (await supabase.auth.getUser()).data.user?.id
+        });
         
-      if (error) throw error;
+      if (logError) throw logError;
       
       toast({
-        title: "Booking Rejected",
-        description: "The booking request has been rejected",
+        title: `Booking ${approve ? 'Approved' : 'Rejected'}`,
+        description: `The booking request has been ${approve ? 'approved' : 'rejected'}`,
       });
       
       onRefresh();
     } catch (error) {
-      console.error('Error rejecting booking:', error);
+      console.error(`Error ${approve ? 'approving' : 'rejecting'} booking:`, error);
       toast({
         title: "Error",
-        description: "Failed to reject booking request",
+        description: `Failed to ${approve ? 'approve' : 'reject'} booking request`,
         variant: "destructive"
       });
     } finally {
@@ -118,12 +100,10 @@ const BookingApprovalsTab = ({
       </TableHeader>
       <TableBody>
         {pendingBookings.map((booking) => {
-          // Get renter name safely
           const renterName = booking.renter 
             ? `${booking.renter.first_name} ${booking.renter.last_name}` 
             : 'Unknown User';
             
-          // Get renter email safely  
           const renterEmail = booking.renter?.email || 'No email available';
           
           return (
@@ -168,7 +148,7 @@ const BookingApprovalsTab = ({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handleApproveBooking(booking.id)}
+                    onClick={() => handleBookingAction(booking.id, true)}
                     disabled={isProcessing}
                     className="text-green-600 border-green-600 hover:bg-green-50"
                   >
@@ -178,7 +158,7 @@ const BookingApprovalsTab = ({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handleRejectBooking(booking.id)}
+                    onClick={() => handleBookingAction(booking.id, false)}
                     disabled={isProcessing}
                     className="text-destructive border-destructive hover:bg-red-50"
                   >

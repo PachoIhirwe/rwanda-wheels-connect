@@ -1,12 +1,5 @@
 
-import { useState, useEffect, useCallback } from "react";
-import { Car, Calendar } from "lucide-react";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
+import { useState } from "react";
 import {
   Card,
   CardContent,
@@ -14,44 +7,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import CarApprovalsTab from "./CarApprovalsTab";
 import BookingApprovalsTab from "./BookingApprovalsTab";
+import ApprovalLogs from "./ApprovalLogs";
 import { useCarApprovals, useBookingApprovals } from "@/hooks/useAdminApprovals";
 
 const ApprovalsTab = () => {
-  const [activeTab, setActiveTab] = useState<'cars' | 'bookings'>('cars');
+  const [activeTab, setActiveTab] = useState<'cars' | 'bookings' | 'logs'>('cars');
   const { pendingCars, isLoading: carsLoading, fetchPendingCars } = useCarApprovals();
   const { pendingBookings, isLoading: bookingsLoading, fetchPendingBookings } = useBookingApprovals();
-
-  // Create a memoized refresh function to avoid unnecessary rerenders
-  const refreshData = useCallback(() => {
-    console.log("Refreshing approvals data for tab:", activeTab);
-    if (activeTab === 'cars') {
-      fetchPendingCars();
-    } else {
-      fetchPendingBookings();
-    }
-  }, [activeTab, fetchPendingCars, fetchPendingBookings]);
-
-  // Add refresh on tab change
-  useEffect(() => {
-    console.log("Active tab changed to:", activeTab);
-    refreshData();
-  }, [activeTab, refreshData]);
-
-  // Add refresh on mount
-  useEffect(() => {
-    console.log("ApprovalsTab mounted, fetching initial data");
-    refreshData();
-    
-    // Set up interval to refresh data every 20 seconds
-    const intervalId = setInterval(() => {
-      console.log("Auto-refreshing approvals data");
-      refreshData();
-    }, 20000);
-    
-    return () => clearInterval(intervalId);
-  }, [refreshData]);
 
   return (
     <Card>
@@ -64,36 +29,39 @@ const ApprovalsTab = () => {
       <CardContent>
         <Tabs 
           value={activeTab} 
-          onValueChange={(value) => setActiveTab(value as 'cars' | 'bookings')}
+          onValueChange={(value) => setActiveTab(value as 'cars' | 'bookings' | 'logs')}
           className="space-y-4"
         >
           <TabsList>
-            <TabsTrigger value="cars" className="flex items-center gap-2">
-              <Car className="h-4 w-4" />
+            <TabsTrigger value="cars">
               Car Listing Approvals
             </TabsTrigger>
-            <TabsTrigger value="bookings" className="flex items-center gap-2">
-              <Calendar className="h-4 w-4" />
+            <TabsTrigger value="bookings">
               Booking Approvals
+            </TabsTrigger>
+            <TabsTrigger value="logs">
+              Approval Logs
             </TabsTrigger>
           </TabsList>
           
-          {/* Car Listings Approval Tab */}
           <TabsContent value="cars" className="space-y-4">
             <CarApprovalsTab 
               pendingCars={pendingCars}
               isLoading={carsLoading}
-              onRefresh={refreshData}
+              onRefresh={fetchPendingCars}
             />
           </TabsContent>
           
-          {/* Booking Approvals Tab */}
           <TabsContent value="bookings" className="space-y-4">
             <BookingApprovalsTab 
               pendingBookings={pendingBookings}
               isLoading={bookingsLoading}
-              onRefresh={refreshData}
+              onRefresh={fetchPendingBookings}
             />
+          </TabsContent>
+
+          <TabsContent value="logs" className="space-y-4">
+            <ApprovalLogs />
           </TabsContent>
         </Tabs>
       </CardContent>

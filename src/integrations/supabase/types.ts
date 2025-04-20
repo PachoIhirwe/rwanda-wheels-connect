@@ -53,6 +53,36 @@ export type Database = {
           },
         ]
       }
+      approval_logs: {
+        Row: {
+          action: string
+          admin_id: string
+          created_at: string | null
+          entity_id: string
+          entity_type: string
+          id: string
+          note: string | null
+        }
+        Insert: {
+          action: string
+          admin_id: string
+          created_at?: string | null
+          entity_id: string
+          entity_type: string
+          id?: string
+          note?: string | null
+        }
+        Update: {
+          action?: string
+          admin_id?: string
+          created_at?: string | null
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          note?: string | null
+        }
+        Relationships: []
+      }
       bookings: {
         Row: {
           agreement_signed: boolean | null

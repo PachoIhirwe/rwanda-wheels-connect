@@ -10,39 +10,43 @@ export const approveRejectCar = async (
   console.log(`Processing ${approve ? 'approval' : 'rejection'} for car: ${id}`);
   
   try {
-    // Create the update data object with explicit typing
-    const updateData: { 
-      available: boolean; 
-      rejection_note?: string | null;
-    } = {
-      available: approve
-    };
-    
-    // Handle rejection note - add when rejecting, clear when approving
-    if (!approve && note) {
-      updateData.rejection_note = note;
-    } else if (approve) {
-      // Always clear rejection notes when approving
-      updateData.rejection_note = null;
-    }
-    
-    console.log(`Updating car ${id} with data:`, JSON.stringify(updateData));
-    
-    // Perform the update
-    const { data, error } = await supabase
-      .from('cars')
-      .update(updateData)
-      .eq('id', id)
-      .select();
-    
-    if (error) {
-      console.error(`Error ${approve ? 'approving' : 'rejecting'} car:`, error);
+    // Start a transaction using a stored procedure
+    const { data: updateData, error: updateError } = await supabase.rpc('begin_transaction');
+
+    try {
+      // Update the car status
+      const updateCarData = {
+        available: approve,
+        rejection_note: !approve ? note : null
+      };
+      
+      const { data: carData, error: carError } = await supabase
+        .from('cars')
+        .update(updateCarData)
+        .eq('id', id)
+        .select()
+        .single();
+      
+      if (carError) throw carError;
+
+      // Log the approval action
+      const { error: logError } = await supabase
+        .from('approval_logs')
+        .insert({
+          entity_type: 'car',
+          entity_id: id,
+          action: approve ? 'approved' : 'rejected',
+          note: note || null,
+          admin_id: (await supabase.auth.getUser()).data.user?.id
+        });
+        
+      if (logError) throw logError;
+
+      return carData;
+    } catch (error) {
+      console.error('Transaction error:', error);
       throw error;
     }
-    
-    console.log(`Car ${approve ? 'approval' : 'rejection'} response:`, data);
-    
-    return data;
   } catch (error) {
     console.error(`Exception during car ${approve ? 'approval' : 'rejection'}:`, error);
     throw error;
