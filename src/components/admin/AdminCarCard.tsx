@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,25 +21,37 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
   const [isApproving, setIsApproving] = useState(false);
   const [hasSession, setHasSession] = useState<boolean | null>(null);
   
-  // Check auth status on component mount
-  useState(() => {
+  // Check auth status when component mounts
+  useEffect(() => {
     const checkSession = async () => {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) {
-        console.error("Session check error:", error);
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) {
+          console.error("Session check error:", error);
+          setHasSession(false);
+          toast({
+            title: "Authentication Error",
+            description: "Please sign in again to continue",
+            variant: "destructive"
+          });
+        } else {
+          setHasSession(!!data.session);
+          if (!data.session) {
+            toast({
+              title: "Not Authenticated",
+              description: "Please sign in to approve car listings",
+              variant: "destructive"
+            });
+          }
+        }
+      } catch (err) {
+        console.error("Error checking session:", err);
         setHasSession(false);
-        toast({
-          title: "Authentication Error",
-          description: "Please sign in again to continue",
-          variant: "destructive"
-        });
-      } else {
-        setHasSession(!!data.session);
       }
     };
     
     checkSession();
-  });
+  }, [toast]);
   
   const getInitials = (name: string) => {
     return name
@@ -61,12 +72,21 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) {
         console.error("No active session found");
-        toast({
-          title: "Authentication Error",
-          description: "Please sign in again to continue",
-          variant: "destructive"
-        });
-        return;
+        
+        // Try to refresh the session
+        const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+        if (refreshError || !refreshData.session) {
+          console.error("Session refresh failed:", refreshError);
+          toast({
+            title: "Authentication Error",
+            description: "Your session has expired. Please sign in again.",
+            variant: "destructive"
+          });
+          setIsApproving(false);
+          return;
+        }
+        
+        console.log("Session refreshed successfully");
       }
       
       // Use the utility function for consistent approval handling
@@ -86,24 +106,43 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
     } catch (error: any) {
       console.error('Error approving car:', error);
       
-      // More user-friendly error message
-      const errorMessage = error?.message || 'Unknown error occurred';
+      // More user-friendly error message based on error type
+      let errorMessage = 'Unknown error occurred';
       
-      toast({
-        title: "Approval Failed",
-        description: errorMessage.includes('Authentication') 
-          ? "Authentication error. Please sign in again."
-          : `Failed to approve car. ${errorMessage}`,
-        variant: "destructive"
-      });
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      } else if (typeof error === 'object' && error !== null && 'message' in error) {
+        errorMessage = String(error.message);
+      }
       
-      // If there was an auth error, try to refresh the session
-      if (errorMessage.includes('Authentication')) {
+      // Specialized messages for common error cases
+      if (errorMessage.includes('Authentication') || 
+          errorMessage.includes('session') || 
+          errorMessage.includes('sign in')) {
+        toast({
+          title: "Authentication Error",
+          description: "Please sign in again to continue",
+          variant: "destructive"
+        });
+        
+        // Try to refresh the session in the background
         try {
           await supabase.auth.refreshSession();
         } catch (refreshError) {
           console.error("Failed to refresh session:", refreshError);
         }
+      } else if (errorMessage.includes('permission') || errorMessage.includes('privileges')) {
+        toast({
+          title: "Permission Denied",
+          description: "You don't have permission to approve this car listing",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Approval Failed",
+          description: `Failed to approve car: ${errorMessage}`,
+          variant: "destructive"
+        });
       }
     } finally {
       setIsApproving(false);
@@ -182,6 +221,7 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
         <Button 
           variant="outline" 
           onClick={() => onOpenRejectDialog(car.id)}
+          disabled={isApproving}
         >
           <X className="mr-1 h-4 w-4" />
           Reject

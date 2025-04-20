@@ -1,8 +1,8 @@
 
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Info } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Loader2, Info, AlertTriangle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import RejectionDialog from "./RejectionDialog";
 import AdminCarCard from "./AdminCarCard";
 import { CarListing } from "@/types/admin";
@@ -40,7 +40,16 @@ const CarApprovalsTab = ({
           setAuthError("Failed to verify authentication status");
         } else if (!data.session) {
           console.log("No active session found");
-          setAuthError("No active session found. Please sign in.");
+          
+          // Try refreshing the session once
+          const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+          
+          if (refreshError || !refreshData.session) {
+            console.error("Session refresh failed:", refreshError);
+            setAuthError("No active session found. Please sign in.");
+          } else {
+            console.log("Session refreshed successfully");
+          }
         } else {
           console.log("User is authenticated:", data.session.user.id);
         }
@@ -70,13 +79,20 @@ const CarApprovalsTab = ({
         if (authError) {
           console.log("Auth error detected, will attempt to refresh session");
           
-          supabase.auth.refreshSession().then(() => {
-            // After refreshing session, try data load again after a longer delay
-            setTimeout(() => {
-              console.log("Executing second refresh attempt after session refresh");
-              onRefresh();
+          supabase.auth.refreshSession().then(({ data }) => {
+            if (data.session) {
+              console.log("Session refreshed successfully, trying data load again");
+              
+              // After refreshing session, try data load again after a longer delay
+              setTimeout(() => {
+                console.log("Executing second refresh attempt after session refresh");
+                onRefresh();
+                setInitialLoadDone(true);
+              }, 1500);
+            } else {
+              console.log("Failed to refresh session, no valid session available");
               setInitialLoadDone(true);
-            }, 1500);
+            }
           }).catch(err => {
             console.error("Failed to refresh session:", err);
             setInitialLoadDone(true);
@@ -100,12 +116,17 @@ const CarApprovalsTab = ({
       // First check auth status
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) {
-        toast({
-          title: "Authentication Error",
-          description: "Please sign in again to continue",
-          variant: "destructive"
-        });
-        return;
+        // Try to refresh the session
+        const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+        if (refreshError || !refreshData.session) {
+          toast({
+            title: "Authentication Error",
+            description: "Your session has expired. Please sign in again",
+            variant: "destructive"
+          });
+          return;
+        }
+        console.log("Session refreshed successfully");
       }
       
       // Use the utility function for consistent rejection handling
@@ -126,16 +147,37 @@ const CarApprovalsTab = ({
     } catch (error: any) {
       console.error('Error rejecting car:', error);
       
-      // More user-friendly error message
-      const errorMessage = error?.message || 'Unknown error occurred';
+      // More user-friendly error message based on error type
+      let errorMessage = 'Unknown error occurred';
       
-      toast({
-        title: "Rejection Failed",
-        description: errorMessage.includes('Authentication') 
-          ? "Authentication error. Please sign in again."
-          : `Failed to reject car. ${errorMessage}`,
-        variant: "destructive"
-      });
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      } else if (typeof error === 'object' && error !== null && 'message' in error) {
+        errorMessage = String(error.message);
+      }
+      
+      // Specialized messages for common error cases
+      if (errorMessage.includes('Authentication') || 
+          errorMessage.includes('session') || 
+          errorMessage.includes('sign in')) {
+        toast({
+          title: "Authentication Error",
+          description: "Please sign in again to continue",
+          variant: "destructive"
+        });
+      } else if (errorMessage.includes('permission') || errorMessage.includes('privileges')) {
+        toast({
+          title: "Permission Denied",
+          description: "You don't have permission to reject this car listing",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Rejection Failed",
+          description: `Failed to reject car: ${errorMessage}`,
+          variant: "destructive"
+        });
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -150,9 +192,10 @@ const CarApprovalsTab = ({
   if (authError) {
     return (
       <Alert variant="destructive">
-        <Info className="h-4 w-4" />
+        <AlertTriangle className="h-4 w-4" />
+        <AlertTitle>Authentication Error</AlertTitle>
         <AlertDescription>
-          {authError} Please refresh the page or sign in again.
+          {authError} Please try signing out and back in, or refresh the page.
         </AlertDescription>
       </Alert>
     );
