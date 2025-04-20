@@ -2,7 +2,8 @@
 import { useState } from "react";
 import CarCard from "./CarCard";
 import { Button } from "@/components/ui/button";
-import { Car } from "lucide-react";
+import { Car, AlertCircle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface Car {
   id: string;
@@ -24,13 +25,17 @@ interface CarGridProps {
   title?: string;
   showMoreButton?: boolean;
   className?: string;
+  isLoading?: boolean;
+  error?: string | null;
 }
 
 const CarGrid = ({ 
   cars, 
   title, 
   showMoreButton = false,
-  className = "" 
+  className = "",
+  isLoading = false,
+  error = null
 }: CarGridProps) => {
   const [visibleCars, setVisibleCars] = useState(8);
   
@@ -53,15 +58,33 @@ const CarGrid = ({
   
   const displayedCars = processedCars.slice(0, visibleCars);
   
-  if (cars.length === 0) {
+  // Show error state if there's an error
+  if (error) {
+    return (
+      <div className={className}>
+        {title && <h2 className="text-2xl font-semibold mb-6">{title}</h2>}
+        <Alert variant="destructive" className="mb-4">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+  
+  // Show loading or empty state
+  if (isLoading || cars.length === 0) {
     return (
       <div className={className}>
         {title && <h2 className="text-2xl font-semibold mb-6">{title}</h2>}
         <div className="text-center py-16 bg-muted/30 rounded-lg">
           <Car className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-xl font-semibold mb-2">No cars available</p>
+          <p className="text-xl font-semibold mb-2">
+            {isLoading ? "Loading cars..." : "No cars available"}
+          </p>
           <p className="text-muted-foreground">
-            No cars match your criteria at the moment
+            {isLoading ? 
+              "Please wait while we fetch available cars" : 
+              "No cars match your criteria at the moment"}
           </p>
         </div>
       </div>

@@ -8,6 +8,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import CarListingsTable from "./car-listings/CarListingsTable";
 import SearchExportHeader from "./car-listings/SearchExportHeader";
 import RejectionDialog from "./car-listings/RejectionDialog";
@@ -25,6 +28,7 @@ const CarListingsTab = () => {
     processingIds,
     rejectionNote,
     rejectionDialogOpen,
+    fetchError,
     setRejectionNote,
     setRejectionDialogOpen,
     handleApproveReject,
@@ -71,6 +75,14 @@ const CarListingsTab = () => {
     document.body.removeChild(link);
   };
   
+  const handleManualRefresh = () => {
+    refreshListings(true);
+    toast({
+      title: "Refreshing",
+      description: "Fetching latest car listings data"
+    });
+  };
+  
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -78,13 +90,30 @@ const CarListingsTab = () => {
           <CardTitle>Car Listings</CardTitle>
           <CardDescription>Review and manage car listings</CardDescription>
         </div>
-        <SearchExportHeader 
-          searchTerm={searchTerm}
-          handleSearch={handleSearch}
-          handleExport={handleExport}
-        />
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="icon" 
+            onClick={handleManualRefresh}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+          </Button>
+          <SearchExportHeader 
+            searchTerm={searchTerm}
+            handleSearch={handleSearch}
+            handleExport={handleExport}
+          />
+        </div>
       </CardHeader>
       <CardContent>
+        {fetchError && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{fetchError}</AlertDescription>
+          </Alert>
+        )}
+        
         <CarListingsTable
           listings={listings}
           filteredListings={filteredListings}

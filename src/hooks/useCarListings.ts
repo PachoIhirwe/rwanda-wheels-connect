@@ -11,6 +11,7 @@ export const useCarListings = () => {
   const [listings, setListings] = useState<CarListing[]>([]);
   const { toast } = useToast();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   
   // Use our loading state hook
   const {
@@ -44,9 +45,12 @@ export const useCarListings = () => {
     
     setIsRefreshing(true);
     startLoading();
+    setFetchError(null);
     
     try {
+      console.log("Starting car listings fetch...");
       const formattedListings = await fetchCarListings();
+      console.log("Fetch completed, got", formattedListings.length, "listings");
       setListings(formattedListings);
       
       if (showToast) {
@@ -56,7 +60,8 @@ export const useCarListings = () => {
         });
       }
     } catch (error) {
-      console.error("Error fetching car listings:", error);
+      console.error("Error in refreshListings:", error);
+      setFetchError("Failed to load car listings");
       toast({
         title: "Error",
         description: "Failed to fetch car listings",
@@ -70,7 +75,16 @@ export const useCarListings = () => {
   
   // Initial data load - ONLY ONCE on mount
   useEffect(() => {
+    console.log("useCarListings hook mounted, fetching data...");
     refreshListings();
+    
+    // Set up periodic refresh every 5 minutes
+    const intervalId = setInterval(() => {
+      console.log("Auto-refreshing car listings");
+      refreshListings(false);
+    }, 300000);
+    
+    return () => clearInterval(intervalId);
   }, []);
   
   // Handler for approving or rejecting a car listing
@@ -154,6 +168,7 @@ export const useCarListings = () => {
     processingIds,
     rejectionNote,
     rejectionDialogOpen,
+    fetchError,
     setRejectionNote,
     setRejectionDialogOpen,
     handleApproveReject,
