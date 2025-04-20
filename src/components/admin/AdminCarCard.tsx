@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { CarListing } from "@/types/admin";
 import { approveRejectCar } from "@/utils/carApprovalUtils";
+import { supabase } from "@/integrations/supabase/client";
 
 interface AdminCarCardProps {
   car: CarListing;
@@ -19,6 +20,27 @@ interface AdminCarCardProps {
 const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps) => {
   const { toast } = useToast();
   const [isApproving, setIsApproving] = useState(false);
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
+  
+  // Check auth status on component mount
+  useState(() => {
+    const checkSession = async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) {
+        console.error("Session check error:", error);
+        setHasSession(false);
+        toast({
+          title: "Authentication Error",
+          description: "Please sign in again to continue",
+          variant: "destructive"
+        });
+      } else {
+        setHasSession(!!data.session);
+      }
+    };
+    
+    checkSession();
+  });
   
   const getInitials = (name: string) => {
     return name
@@ -29,9 +51,23 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
   };
 
   const handleApproveCar = async () => {
+    if (isApproving) return; // Prevent multiple clicks
+    
     setIsApproving(true);
     try {
       console.log(`Approving car with ID: ${car.id}`);
+      
+      // First check if we're logged in
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        console.error("No active session found");
+        toast({
+          title: "Authentication Error",
+          description: "Please sign in again to continue",
+          variant: "destructive"
+        });
+        return;
+      }
       
       // Use the utility function for consistent approval handling
       const result = await approveRejectCar(car.id, true);
@@ -46,14 +82,29 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
       // Force a refresh of the data with a slight delay to allow the database to update
       setTimeout(() => {
         onRefresh();
-      }, 800);
-    } catch (error) {
+      }, 1000);
+    } catch (error: any) {
       console.error('Error approving car:', error);
+      
+      // More user-friendly error message
+      const errorMessage = error?.message || 'Unknown error occurred';
+      
       toast({
-        title: "Error",
-        description: "Failed to approve car listing. Please check your connection and try again.",
+        title: "Approval Failed",
+        description: errorMessage.includes('Authentication') 
+          ? "Authentication error. Please sign in again."
+          : `Failed to approve car. ${errorMessage}`,
         variant: "destructive"
       });
+      
+      // If there was an auth error, try to refresh the session
+      if (errorMessage.includes('Authentication')) {
+        try {
+          await supabase.auth.refreshSession();
+        } catch (refreshError) {
+          console.error("Failed to refresh session:", refreshError);
+        }
+      }
     } finally {
       setIsApproving(false);
     }
@@ -137,7 +188,7 @@ const AdminCarCard = ({ car, onRefresh, onOpenRejectDialog }: AdminCarCardProps)
         </Button>
         <Button 
           onClick={handleApproveCar}
-          disabled={isApproving}
+          disabled={isApproving || hasSession === false}
         >
           {isApproving ? (
             <>

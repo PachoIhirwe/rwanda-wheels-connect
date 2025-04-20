@@ -26,16 +26,29 @@ const CarApprovalsTab = ({
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
-  // Check authentication status on component mount
+  // Check authentication status on component mount with improved error handling
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const { data } = await supabase.auth.getSession();
+        console.log("Checking authentication status...");
+        const { data, error } = await supabase.auth.getSession();
+        
+        if (error) {
+          console.error("Auth check error:", error);
+          setAuthError("Failed to verify authentication status");
+        } else if (!data.session) {
+          console.log("No active session found");
+          setAuthError("No active session found. Please sign in.");
+        } else {
+          console.log("User is authenticated:", data.session.user.id);
+        }
+        
         setAuthChecked(true);
-        console.log("Auth status:", data.session ? "Authenticated" : "Not authenticated");
       } catch (err) {
-        console.error("Error checking auth status:", err);
+        console.error("Exception checking auth status:", err);
+        setAuthError("Error verifying authentication");
         setAuthChecked(true); // Set to true anyway to not block the UI
       }
     };
@@ -43,25 +56,58 @@ const CarApprovalsTab = ({
     checkAuth();
   }, []);
 
-  // Add a delay before initial data load
+  // Add a delay before initial data load with improved reliability
   useEffect(() => {
     if (!initialLoadDone && authChecked) {
       console.log("CarApprovalsTab mounted, scheduling initial load");
-      const timer = setTimeout(() => {
-        console.log("Executing delayed initial refresh in approvals tab");
+      
+      // First attempt will be after a short delay
+      const firstAttempt = setTimeout(() => {
+        console.log("Executing first data refresh attempt");
         onRefresh();
-        setInitialLoadDone(true);
+        
+        // If we have auth errors, we'll try one more time after refreshing the session
+        if (authError) {
+          console.log("Auth error detected, will attempt to refresh session");
+          
+          supabase.auth.refreshSession().then(() => {
+            // After refreshing session, try data load again after a longer delay
+            setTimeout(() => {
+              console.log("Executing second refresh attempt after session refresh");
+              onRefresh();
+              setInitialLoadDone(true);
+            }, 1500);
+          }).catch(err => {
+            console.error("Failed to refresh session:", err);
+            setInitialLoadDone(true);
+          });
+        } else {
+          setInitialLoadDone(true);
+        }
       }, 1200);
       
-      return () => clearTimeout(timer);
+      return () => clearTimeout(firstAttempt);
     }
-  }, [onRefresh, initialLoadDone, authChecked]);
+  }, [onRefresh, initialLoadDone, authChecked, authError]);
 
   const handleRejectCar = async (rejectionNote: string) => {
     if (!selectedCarId) return;
     
     setIsProcessing(true);
     try {
+      console.log(`Rejecting car ${selectedCarId} with note: ${rejectionNote}`);
+      
+      // First check auth status
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        toast({
+          title: "Authentication Error",
+          description: "Please sign in again to continue",
+          variant: "destructive"
+        });
+        return;
+      }
+      
       // Use the utility function for consistent rejection handling
       await approveRejectCar(selectedCarId, false, rejectionNote);
       
@@ -76,12 +122,18 @@ const CarApprovalsTab = ({
       // Give the database a moment to update before refreshing
       setTimeout(() => {
         onRefresh();
-      }, 800);
-    } catch (error) {
+      }, 1000);
+    } catch (error: any) {
       console.error('Error rejecting car:', error);
+      
+      // More user-friendly error message
+      const errorMessage = error?.message || 'Unknown error occurred';
+      
       toast({
-        title: "Error",
-        description: "Failed to reject car listing. Please check your connection and try again.",
+        title: "Rejection Failed",
+        description: errorMessage.includes('Authentication') 
+          ? "Authentication error. Please sign in again."
+          : `Failed to reject car. ${errorMessage}`,
         variant: "destructive"
       });
     } finally {
@@ -93,6 +145,18 @@ const CarApprovalsTab = ({
     setSelectedCarId(carId);
     setRejectDialogOpen(true);
   };
+
+  // Show auth error state if authentication failed
+  if (authError) {
+    return (
+      <Alert variant="destructive">
+        <Info className="h-4 w-4" />
+        <AlertDescription>
+          {authError} Please refresh the page or sign in again.
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   // Show loading state for a minimum amount of time even if data loads quickly
   // to prevent flickering UI components

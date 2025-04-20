@@ -10,25 +10,49 @@ export const approveRejectCar = async (
   console.log(`Processing ${approve ? 'approval' : 'rejection'} for car: ${id}`);
   
   try {
-    // Add a delay to ensure the database connection is ready
-    await new Promise(resolve => setTimeout(resolve, 300));
+    // First check if we have an active session
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     
-    // Check session first to ensure we're authenticated
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) {
-      console.error('No active session found, user may not be authenticated');
-      throw new Error('Authentication required');
+    if (sessionError) {
+      console.error('Session error:', sessionError);
+      throw new Error(`Authentication error: ${sessionError.message}`);
     }
     
-    // Update the car status
+    if (!sessionData.session) {
+      console.error('No active session found');
+      throw new Error('Authentication required - no active session');
+    }
+    
+    // Add a delay to ensure all auth processes are complete
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    // Verify the car exists before trying to update it
+    const { data: carExists, error: carCheckError } = await supabase
+      .from('cars')
+      .select('id')
+      .eq('id', id)
+      .single();
+      
+    if (carCheckError) {
+      console.error('Error checking if car exists:', carCheckError);
+      throw new Error(`Car validation error: ${carCheckError.message}`);
+    }
+    
+    if (!carExists) {
+      console.error('Car not found with id:', id);
+      throw new Error(`Car with ID ${id} not found`);
+    }
+    
+    // Update the car status with more detailed data
     const updateCarData = {
       available: approve,
-      rejection_note: !approve ? note : null
+      rejection_note: !approve ? note : null,
+      updated_at: new Date().toISOString()
     };
     
     console.log('Updating car with data:', updateCarData);
     
-    // Use upsert with onConflict to ensure the update works smoothly
+    // Use more specific query parameters and error handling
     const { data: carData, error: carError } = await supabase
       .from('cars')
       .update(updateCarData)
@@ -44,8 +68,14 @@ export const approveRejectCar = async (
 
     try {
       // Log the approval action
-      const { data: userData } = await supabase.auth.getUser();
-      const adminId = userData?.user?.id || '00000000-0000-0000-0000-000000000000';
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) {
+        console.error('Error getting user for approval log:', userError);
+        // Don't throw, just log the error
+      }
+      
+      const adminId = userData?.user?.id || sessionData.session.user.id;
       
       const { error: logError } = await supabase
         .from('approval_logs')
@@ -58,13 +88,11 @@ export const approveRejectCar = async (
         });
         
       if (logError) {
-        // Log the error but don't fail the entire operation
         console.error('Error logging approval action:', logError);
       } else {
         console.log('Approval action logged successfully');
       }
     } catch (logException) {
-      // Just log the error but don't fail the car approval/rejection
       console.error("Failed to create approval log:", logException);
     }
 
