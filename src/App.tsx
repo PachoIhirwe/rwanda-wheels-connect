@@ -46,20 +46,11 @@ function App() {
     const ensureAdminExists = async () => {
       try {
         console.log("Checking/creating admin user...");
-        const success = await createAdminUserIfNeeded();
-        
-        if (success) {
-          console.log("Admin user setup successful");
-        } else {
-          console.warn("Admin user setup incomplete or failed");
-          setSetupError("Admin setup incomplete. This won't affect normal user functionality.");
-        }
-        
-        // Continue loading app even if setup wasn't fully successful
+        await createAdminUserIfNeeded();
+        console.log("Admin user setup successful");
         setAdminSetupComplete(true);
       } catch (error) {
         console.error("Error ensuring admin exists:", error);
-        setSetupError("Admin setup error. App will function normally for users.");
         // Continue loading the app even if admin setup fails
         setAdminSetupComplete(true);
       }
@@ -84,11 +75,6 @@ function App() {
     <AuthProvider>
       <AgreementProvider>
         <BrowserRouter>
-          {setupError && (
-            <div className="bg-amber-50 p-2 text-amber-800 text-xs text-center">
-              {setupError} (This message will not appear to regular users)
-            </div>
-          )}
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />

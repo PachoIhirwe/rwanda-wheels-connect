@@ -88,7 +88,7 @@ export const createAdminUserIfNeeded = async () => {
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: 'info@rwandawheels.com',
-        password: '12345678',
+        password: 'Blen@2025',
       });
       
       if (!signInError) {
@@ -111,7 +111,7 @@ export const createAdminUserIfNeeded = async () => {
       // Create the admin user
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email: 'info@rwandawheels.com',
-        password: '12345678',
+        password: 'Blen@2025',
         options: {
           data: { is_admin: true },
           emailRedirectTo: window.location.origin,
