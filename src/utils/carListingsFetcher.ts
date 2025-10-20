@@ -85,8 +85,8 @@ export const fetchCarListings = async () => {
         price_per_day: car.price_per_day || 0,
         year: car.year || 0,
         created_at: car.created_at,
-        image_url: car.image_url || null,
-        status: car.available === null ? "pending" : car.available ? "approved" : "rejected",
+        image_url: (car.images && car.images.length > 0) ? car.images[0] : null,
+        status: car.status || (car.available === null ? "pending" : car.available ? "approved" : "rejected"),
         date: car.created_at ? new Date(car.created_at).toISOString().split('T')[0] : '',
         rejection_note: car.rejection_note,
         available: car.available

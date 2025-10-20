@@ -57,10 +57,16 @@ export const useAuthState = (): AuthState & {
       if (data.session?.user) {
         const userId = data.session.user.id;
         
-        // Check if user is admin - use try/catch for robustness
+        // Check if user is admin by querying user_roles
         try {
-          const { data: isAdmin } = await supabase.rpc('is_admin');
-          if (isAdmin) {
+          const { data: roleData, error: roleError } = await supabase
+            .from('user_roles')
+            .select('role')
+            .eq('user_id', userId)
+            .eq('role', 'admin')
+            .maybeSingle();
+            
+          if (!roleError && roleData) {
             setUserType('admin');
             setIsVerified(true);
             return;
@@ -134,10 +140,16 @@ export const useAuthState = (): AuthState & {
                 if (currentSession?.user) {
                   const userId = currentSession.user.id;
                   
-                  // Check if user is admin
+                  // Check if user is admin by querying user_roles
                   try {
-                    const { data: isAdmin } = await supabase.rpc('is_admin');
-                    if (isAdmin) {
+                    const { data: roleData, error: roleError } = await supabase
+                      .from('user_roles')
+                      .select('role')
+                      .eq('user_id', userId)
+                      .eq('role', 'admin')
+                      .maybeSingle();
+                      
+                    if (!roleError && roleData) {
                       setUserType('admin');
                       setIsVerified(true);
                       return;

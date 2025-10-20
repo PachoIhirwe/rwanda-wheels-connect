@@ -41,17 +41,14 @@ function App() {
     disableEmailVerification();
   }, []);
 
-  // Ensure admin user exists on app start with better error handling
+  // Ensure admin user exists on app start - silently
   useEffect(() => {
     const ensureAdminExists = async () => {
       try {
-        console.log("Checking/creating admin user...");
         await createAdminUserIfNeeded();
-        console.log("Admin user setup successful");
         setAdminSetupComplete(true);
       } catch (error) {
         console.error("Error ensuring admin exists:", error);
-        // Continue loading the app even if admin setup fails
         setAdminSetupComplete(true);
       }
     };
@@ -59,16 +56,9 @@ function App() {
     ensureAdminExists();
   }, []);
   
-  // Show loading indicator while setting up admin user
+  // Immediately show app, admin setup happens in background
   if (!adminSetupComplete) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Initializing application...</p>
-        </div>
-      </div>
-    );
+    return null;
   }
   
   return (

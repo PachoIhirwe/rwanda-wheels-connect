@@ -1,12 +1,6 @@
-
 import { supabase } from "@/integrations/supabase/client";
 import { CarListingFormValues } from "@/components/car-listing/CarDetailsStep";
 import { v4 as uuidv4 } from "uuid";
-import { Database } from "@/integrations/supabase/types";
-
-export type CarWithImages = Database['public']['Tables']['cars']['Row'] & {
-  car_images?: Database['public']['Tables']['car_images']['Row'][]
-};
 
 /**
  * Upload multiple images to Supabase storage
@@ -55,28 +49,6 @@ export const uploadCarImages = async (
 };
 
 /**
- * Save image URLs to the car_images table
- */
-export const saveCarImages = async (
-  carId: string, 
-  imageUrls: string[]
-): Promise<void> => {
-  const imagesToInsert = imageUrls.map(url => ({
-    car_id: carId,
-    image_url: url
-  }));
-  
-  const { error } = await supabase
-    .from('car_images')
-    .insert(imagesToInsert);
-    
-  if (error) {
-    console.error('Error saving car images:', error);
-    throw new Error(`Error saving car images: ${error.message}`);
-  }
-};
-
-/**
  * Save a new car listing
  */
 export const saveCarListing = async (
@@ -90,23 +62,19 @@ export const saveCarListing = async (
     throw new Error("You must be logged in to create a car listing");
   }
   
-  // 1. Create the car record with available set to null (pending approval)
+  // 1. Create the car record with available set to null (pending approval) and images array
   const carData = {
     make: formValues.make,
     model: formValues.model,
     year: parseInt(formValues.year),
     price_per_day: parseInt(formValues.price),
     location: formValues.location,
-    seats: formValues.seats,
-    fuel: formValues.fuel,
-    transmission: formValues.transmission,
     description: formValues.description,
-    monthly_discount_enabled: formValues.monthlyDiscountEnabled || false,
-    monthly_discount_percentage: formValues.monthlyDiscountEnabled 
-      ? parseInt(formValues.monthlyDiscountPercentage || "0") 
-      : null,
     owner_id: session.user.id,
-    available: null // Set to null for pending approval instead of default true
+    available: null, // Set to null for pending approval
+    status: 'pending',
+    features: [], // You can add features logic later
+    images: [] // Will be updated after upload
   };
   
   const { data: carRecord, error: carError } = await supabase
@@ -132,21 +100,18 @@ export const saveCarListing = async (
       // Continue anyway, as this is not critical
     }
     
-    // 3. Upload images
-    const imageUrls = await uploadCarImages(carRecord.id, images);
-    
-    // 4. Save image references
-    await saveCarImages(carRecord.id, imageUrls);
-    
-    // 5. Set the first image as the car's main image
-    if (imageUrls.length > 0) {
+    // 3. Upload images and update car record with image URLs
+    if (images.length > 0) {
+      const imageUrls = await uploadCarImages(carRecord.id, images);
+      
+      // 4. Update the car record with the image URLs array
       const { error: updateError } = await supabase
         .from('cars')
-        .update({ image_url: imageUrls[0] })
+        .update({ images: imageUrls })
         .eq('id', carRecord.id);
         
       if (updateError) {
-        console.error('Error updating main image:', updateError);
+        console.error('Error updating car images:', updateError);
       }
     }
     

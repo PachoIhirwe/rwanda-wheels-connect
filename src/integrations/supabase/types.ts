@@ -14,6 +14,71 @@ export type Database = {
   }
   public: {
     Tables: {
+      agreement_records: {
+        Row: {
+          accepted_at: string | null
+          agreement_type: string
+          booking_id: string | null
+          created_at: string | null
+          id: string
+          user_id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          agreement_type: string
+          booking_id?: string | null
+          created_at?: string | null
+          id?: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          agreement_type?: string
+          booking_id?: string | null
+          created_at?: string | null
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agreement_records_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      approval_logs: {
+        Row: {
+          action: string
+          admin_id: string | null
+          created_at: string | null
+          entity_id: string
+          entity_type: string
+          id: string
+          note: string | null
+        }
+        Insert: {
+          action: string
+          admin_id?: string | null
+          created_at?: string | null
+          entity_id: string
+          entity_type: string
+          id?: string
+          note?: string | null
+        }
+        Update: {
+          action?: string
+          admin_id?: string | null
+          created_at?: string | null
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          note?: string | null
+        }
+        Relationships: []
+      }
       bookings: {
         Row: {
           car_id: string

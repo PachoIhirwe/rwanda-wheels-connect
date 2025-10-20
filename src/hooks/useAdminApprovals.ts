@@ -51,7 +51,7 @@ export function useCarApprovals() {
         return {
           ...car,
           owner,
-          image_url: car.image_url || null
+          image_url: (car.images && car.images.length > 0) ? car.images[0] : null
         } as CarListing;
       });
       
@@ -121,10 +121,7 @@ export function useBookingApprovals() {
         return {
           ...booking,
           renter,
-          car: {
-            ...booking.car,
-            image_url: booking.car?.image_url || null
-          }
+          car: booking.car || { make: '', model: '', year: 0, image_url: null }
         } as BookingRequest;
       });
       

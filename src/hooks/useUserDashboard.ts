@@ -11,7 +11,7 @@ export interface UserCar {
   location: string;
   price_per_day: number;
   available: boolean | null;
-  image_url: string;
+  images: string[];
   year: number;
   created_at: string;
   updated_at: string;

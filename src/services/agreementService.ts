@@ -12,27 +12,27 @@ export const recordAgreementShown = async (
   userType: "owner" | "renter"
 ) => {
   try {
-    // Check if a record already exists
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      console.error("No authenticated user");
+      return false;
+    }
+
+    // Check if a record already exists for this user and booking
     const { data: existingRecord } = await supabase
       .from("agreement_records")
       .select("*")
       .eq("booking_id", bookingId)
-      .single();
+      .eq("user_id", user.id)
+      .eq("agreement_type", userType)
+      .maybeSingle();
 
-    if (existingRecord) {
-      // Record exists, update the appropriate field
-      await supabase
-        .from("agreement_records")
-        .update({
-          [userType === "owner" ? "owner_signed" : "renter_signed"]: true,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("booking_id", bookingId);
-    } else {
+    if (!existingRecord) {
       // Create a new record
       await supabase.from("agreement_records").insert({
+        user_id: user.id,
         booking_id: bookingId,
-        [userType === "owner" ? "owner_signed" : "renter_signed"]: true,
+        agreement_type: userType,
       });
     }
 
@@ -58,13 +58,18 @@ export const hasAgreementBeenShown = async (
   userType: "owner" | "renter"
 ) => {
   try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return false;
+
     const { data } = await supabase
       .from("agreement_records")
-      .select(userType === "owner" ? "owner_signed" : "renter_signed")
+      .select("*")
       .eq("booking_id", bookingId)
-      .single();
+      .eq("user_id", user.id)
+      .eq("agreement_type", userType)
+      .maybeSingle();
     
-    return data && data[userType === "owner" ? "owner_signed" : "renter_signed"];
+    return !!data;
   } catch (error) {
     console.error("Error checking if agreement has been shown:", error);
     return false;

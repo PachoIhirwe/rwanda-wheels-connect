@@ -13,7 +13,7 @@ interface UserCar {
   location: string;
   price_per_day: number;
   available: boolean | null;
-  image_url: string;
+  images: string[];
   year: number;
   created_at: string;
   updated_at: string;
@@ -84,7 +84,7 @@ const UserCarCard = ({ car, onRefresh }: UserCarCardProps) => {
     <Card className="overflow-hidden">
       <div className="aspect-video w-full relative">
         <img 
-          src={car.image_url || "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?q=80&w=1470&auto=format&fit=crop"} 
+          src={(car.images && car.images.length > 0) ? car.images[0] : "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?q=80&w=1470&auto=format&fit=crop"} 
           alt={`${car.make} ${car.model}`} 
           className="w-full h-full object-cover"
         />
